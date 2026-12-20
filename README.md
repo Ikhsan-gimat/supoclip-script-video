@@ -1,8 +1,27 @@
-# SupoClip · editing experiments
+# SupoClip · Script-to-Video and AI Montage
 
-Independent fork of [FujiwaraChoki/SupoClip](https://github.com/FujiwaraChoki/supoclip).
-Start with [branch changes, setup and verification](docs/fork-notes.md) for
-Script-to-Video and AI Montage. The upstream project guide follows below.
+**Independent fork by [Ikhsan-gimat](https://github.com/Ikhsan-gimat)** · [Upstream base](https://github.com/FujiwaraChoki/supoclip/tree/c9f5ac4bf8a1eac596cc9ce5758134a0442c8ed6) · [AGPL v3](LICENSE) · Modified November–December 2026
+
+Turn one narration track and a JSON shot list into a vertical edit. Preview timing, keep multiple subjects visible and verify the exported audio and video. Story and Funny modes extend the upstream Highlights workflow.
+
+**[My contribution and test results](MY_CHANGES.md)** · [32-case quick check](MY_CHANGES.md#verification-on-the-public-edition) · [Workflow guide](docs/script-to-video.md) · [Montage guide](docs/ai-montage.md)
+
+```mermaid
+flowchart LR
+    A[Scene JSON] --> B[Validate and align]
+    N[Narration] --> B
+    B --> C[Review timeline]
+    C --> D[Worker]
+    V[Source video] --> D
+    D --> E[Frame and render]
+    E --> F[Verify MP4]
+```
+
+Use synthetic media for evaluation. Both frame-sharing options default to off. AI Montage can still send text to a configured provider. Read [data handling](MY_CHANGES.md#data-handling-and-redistribution) before enabling integrations. For Compose, set unique BETTER_AUTH_SECRET and BACKEND_AUTH_SECRET values in your private environment.
+
+## Original SupoClip guide
+
+The hosted service, branding and project links below belong to upstream. For this fork, use the script-video branch and its [setup notes](docs/fork-notes.md).
 
 ---
 

@@ -1,5 +1,7 @@
 # Script-to-Video
 
+See [current verification and scope](../MY_CHANGES.md). Historical test totals below refer to earlier development snapshots.
+
 Script-to-Video is a deterministic mode within SupoClip. It takes a gameplay video,
 a JSON edit plan, **one complete MP3/WAV narration track**, and optional music.
 Local JSON planning and all rendering run without hosted inference. An optional Claude proposal uses the server’s Striver API key. It measures source motion and brightness locally without transcribing gameplay. Preparing
