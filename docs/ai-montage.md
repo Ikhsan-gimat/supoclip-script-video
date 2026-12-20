@@ -1,5 +1,8 @@
 # AI Montage
 
+**Fork privacy setting.** AI Montage sends transcript data to the configured model. Source and rendered contact sheets require explicit server opt-in with `MONTAGE_SHARE_FRAMES=true`. Leave this unset for text-only planning and technical checks without visual review. The visual steps below describe opt-in behavior.
+
+
 Enable **AI Montage** in the generation settings. It is off by default. Set `LLM=openai:claude-haiku-5-5` and `RERANK_LLM=openai:claude-sonnet-5-5` for the existing Claude gateway. Haiku handles bulk analysis and final visual QA; Sonnet handles ranking, story, montage direction and critique. No new provider or API key is required. Model token counts are logged and saved in montage metadata.
 
 For Highlights with AI Montage, the Story Director uses the existing full-source sentence index and cached source outline before highlight selection. It produces one short story from 3–10 sentence spans, usually 5–10, with a hook, climax and resolution. The selected clip-length preset applies, capped at 90 seconds. Ordinary Highlights keep their existing selection path. The Montage Director receives timed words and 12–24 timestamped frames in one or two contact sheets, sampled from scene changes, motion, audio peaks, speech anchors and uniform coverage. Local FFmpeg analysis also reports silence and loudness; these are editing cues rather than proof of emotion. Contact sheets and signal analysis are cached within the worker process. One structured direction request is capped at 2,400 output tokens. An explicit unsupported-image error allows one text-only request; temporary overloads (including HTTP 529) use the existing bounded retry policy. Images are samples, not full video understanding.

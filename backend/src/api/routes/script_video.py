@@ -186,6 +186,10 @@ async def _direction_lock(pool, receipt):
 async def direction(request: Request, db: AsyncSession = Depends(get_db)):
     user_id = await tasks._get_user_id_from_headers(request, db)
     data = await tasks._read_json_object(request)
+    if os.getenv('SCRIPT_VIDEO_ALLOW_STRIVER', '').strip().lower() != 'true':
+        raise HTTPException(403, 'External proposals are disabled on this server.')
+    if data.get('share_with_striver') is not True:
+        raise HTTPException(403, 'Confirm sharing this material with Striver first.')
     token, brief = data.get('token'), data.get('brief', '')
     style = data.get('general_style', '')
     if (not isinstance(token, str) or len(token) != 48 or

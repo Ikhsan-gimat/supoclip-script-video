@@ -80,6 +80,8 @@ def technical_review(path: Path, expected_duration: float) -> dict:
 async def render_review(path: Path, duration: float, words: list[dict]) -> dict:
     cfg = get_config()
     frames = await asyncio.to_thread(cached_frames, path, duration, words, {})
+    if not frames:
+        return {"skipped": "no_shared_frames"}
     agent = Agent(model=ai._build_transcript_model(cfg, cfg.llm), output_type=RenderReview,
                   system_prompt=('Inspect sampled frames of the rendered short video. Flag clearly empty frames, '
                                  'bad framing, overlapping captions/graphics or inappropriate graphic inserts. '

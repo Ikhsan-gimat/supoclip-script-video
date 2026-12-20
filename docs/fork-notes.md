@@ -27,7 +27,7 @@ and the [workflow instructions](script-to-video.md). Start the configured
 stack with `docker compose up -d --build`. Open `/script-to-video`, upload
 a permitted clip, a complete narration and an edit plan, then check timing
 before rendering. The default local plan does not require the paid proposal.
-Requesting a proposal on this branch sends sampled frames, script timing
+External proposals require server opt-in and confirmation for each request. Requesting a proposal on this branch sends sampled frames, script timing
 and directions through the Striver gateway. Review provider permissions first.
 
 For a focused check with the backend dependencies installed and FFmpeg

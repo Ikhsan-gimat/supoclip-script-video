@@ -170,6 +170,14 @@ async def test_direction_cached_and_scoped_to_materials(client, monkeypatch, tmp
     pool.ttl = AsyncMock(return_value=60)
     pool.lock = MagicMock(return_value=AsyncMock())
     request = {'token':token,'brief':'Keep the action visible'}
+    route = '/tasks/script-to-video/direction'
+    monkeypatch.delenv('SCRIPT_VIDEO_ALLOW_STRIVER', raising=False)
+    assert (await http.post(route, json={**request, 'share_with_striver': True})).status_code == 403
+    monkeypatch.setenv('SCRIPT_VIDEO_ALLOW_STRIVER', 'true')
+    assert (await http.post(route, json=request)).status_code == 403
+    assert (await http.post(route, json={**request, 'share_with_striver': 'false'})).status_code == 403
+    propose.assert_not_awaited()
+    request['share_with_striver'] = True
     a = await http.post('/tasks/script-to-video/direction',json=request)
     b = await http.post('/tasks/script-to-video/direction',json=request)
     assert a.status_code == b.status_code == 200 and a.json() == b.json()

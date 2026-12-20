@@ -1,5 +1,6 @@
 """One compact Claude call per clip. The configured provider and key are reused."""
 import asyncio
+import os
 import json
 import subprocess
 import re
@@ -75,6 +76,8 @@ def _detail_key(source, inputs):
 
 
 def cached_frames(source: Path, duration: float, words: list[dict], cues: dict) -> list:
+    if os.getenv("MONTAGE_SHARE_FRAMES", "").strip().lower() != "true":
+        return []
     key = (str(source), source.stat().st_mtime_ns, source.stat().st_size,
            tuple(round(float(w['start']), 1) for w in words), duration)
     if key not in _frame_cache:

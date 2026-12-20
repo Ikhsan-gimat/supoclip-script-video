@@ -144,6 +144,11 @@ export default async function RootLayout({
             </TooltipProvider>
           </NextIntlClientProvider>
         </ThemeProvider>
+        <footer className="p-3 text-center text-xs">
+          <a className="underline" href="https://github.com/Ikhsan-gimat/supoclip-script-video/tree/script-video">
+            Modified SupoClip · Source code (AGPL v3)
+          </a>
+        </footer>
       </body>
     </html>
   );

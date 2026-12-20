@@ -112,11 +112,12 @@ export function ScriptVideoForm({ styleOwner }: { styleOwner?: string } = {}) {
 
   async function requestDirection() {
     if (!preview) return;
+    if (!window.confirm("Send selected frames, timed script, scene details and instructions to Striver for a paid Claude proposal? Only share material you have permission to send.")) return;
     setBusy("Preparing storyboards and requesting a Claude proposal…"); setError("");
     try {
       const result = await responseBody(await fetch("/api/tasks/script-to-video/direction", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: preview.token, brief, general_style: generalStyle }),
+        body: JSON.stringify({ token: preview.token, brief, general_style: generalStyle, share_with_striver: true }),
       }));
       setOriginal(plan);
       setPlan(JSON.stringify(result.plan, null, 2));

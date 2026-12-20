@@ -172,3 +172,14 @@ def test_full_montage_keeps_clean_master_and_editable_document(tmp_path, monkeyp
         assert doc.words[0].start == pytest.approx(1.2)
     else:
         assert doc.words[1].start==pytest.approx(2.6)
+
+
+def test_frame_sharing_defaults_to_off(monkeypatch, tmp_path):
+    import asyncio
+    from src.montage.director import cached_frames
+    from src.montage.quality import render_review
+
+    monkeypatch.delenv("MONTAGE_SHARE_FRAMES", raising=False)
+    path = tmp_path / "never-read.mp4"
+    assert cached_frames(path, 3, [], {}) == []
+    assert asyncio.run(render_review(path, 3, [])) == {"skipped": "no_shared_frames"}

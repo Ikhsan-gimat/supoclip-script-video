@@ -78,11 +78,16 @@ test("Claude planning is explicit and rendering uses the reviewed proposal recei
   fireEvent.change(screen.getByLabelText("YouTube URL"), { target: { value: "https://www.youtube.com/watch?v=abc" } });
   fireEvent.change(screen.getByLabelText("Complete narration"), { target: { files: [new File(["demo"], "voice.wav")] } });
   fireEvent.click(screen.getByText("Check materials and duration"));
-  fireEvent.click(await screen.findByText("Request Claude proposal"));
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const propose = await screen.findByText("Request Claude proposal");
+  fireEvent.click(propose);
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(propose);
+  expect(confirm).toHaveBeenCalledTimes(2);
   expect(await screen.findByText("Download edit plan")).toBeInTheDocument();
   expect(screen.getByLabelText("Plan JSON")).toHaveValue(JSON.stringify({ scenes: [{ id: "approved" }] }, null, 2));
   expect(request).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toMatchObject({ general_style: "Slow pacing", brief: "Hold on red" });
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toMatchObject({ share_with_striver: true, general_style: "Slow pacing", brief: "Hold on red" });
   fireEvent.click(screen.getByText("Generate Script-to-Video"));
   await waitFor(() => expect(push).toHaveBeenCalledWith("/tasks/edited"));
   expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toMatchObject({ token: "original", direction: "draft" });
