@@ -6,7 +6,7 @@ Add a line here when a pull request changes something a user can see. Use **New*
 
 ## 2026-12-20
 
-- **Improved:** The fork links to its source and requires server opt-in and confirmation before sharing frames and text with Striver. AI Montage frame sharing also defaults to off. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+- **Improved:** The fork links to its source and requires server opt-in and confirmation before sharing frames and text with Striver. AI Montage frame sharing also defaults to off. Compose requires separate session, backend and database secrets. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
 
 ## 2026-12-05
 

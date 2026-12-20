@@ -17,7 +17,7 @@ flowchart LR
     E --> F[Verify MP4]
 ```
 
-Use synthetic media for evaluation. Both frame-sharing options default to off. AI Montage can still send text to a configured provider. Read [data handling](MY_CHANGES.md#data-handling-and-redistribution) before enabling integrations. For Compose, set unique BETTER_AUTH_SECRET and BACKEND_AUTH_SECRET values in your private environment.
+Use synthetic media for evaluation. Both frame-sharing options default to off. AI Montage can still send text to a configured provider. Read [data handling](MY_CHANGES.md#data-handling-and-redistribution) before enabling integrations. For Compose, set unique BETTER_AUTH_SECRET, BACKEND_AUTH_SECRET and POSTGRES_PASSWORD values in your private environment. Use [the fork setup](docs/fork-notes.md) before following upstream instructions.
 
 ## Original SupoClip guide
 

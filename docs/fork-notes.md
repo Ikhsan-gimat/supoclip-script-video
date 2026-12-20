@@ -22,7 +22,9 @@ adds story and funny-moment planning to Highlights.
 
 ## Try it with synthetic media
 
-Use a fresh development environment. Follow [upstream setup](../QUICKSTART.md)
+Use a fresh development environment with no running SupoClip instance or existing data volumes. The upstream Compose file uses fixed container names. Start with a new private .env copied from .env.example. For each of BETTER_AUTH_SECRET, BACKEND_AUTH_SECRET and POSTGRES_PASSWORD, generate a different value locally with `openssl rand -hex 32`. Put only the generated hex in that setting. An existing database needs a coordinated password rotation. Editing .env alone does not update its roles. Check the configuration with `docker compose config --quiet`. Never publish the expanded configuration.
+
+Follow [upstream setup](../QUICKSTART.md)
 and the [workflow instructions](script-to-video.md). Start the configured
 stack with `docker compose up -d --build`. Open `/script-to-video`, upload
 a permitted clip, a complete narration and an edit plan, then check timing
