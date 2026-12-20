@@ -13,6 +13,7 @@ import asyncio
 import copy
 import json
 import hashlib
+from functools import lru_cache
 from time import perf_counter
 
 
@@ -69,6 +70,16 @@ OUTPUT_NOUNS = {"series": "part", "recap": "recap", "trailer": "trailer"}
 ALL_OR_NOTHING_WORKFLOWS = ("series", "recap", "trailer")
 
 
+@lru_cache(maxsize=16)
+def _prompt_revision(*modules: str) -> str:
+    """Include inline prompts and their builders in durable plan identities."""
+    root = Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256()
+    for module in modules:
+        digest.update((root / module).read_bytes())
+    return digest.hexdigest()
+
+
 class _ProcessingPlanCache:
     """Workflow plans and source outlines, stored as processing_cache analysis rows."""
 
@@ -89,8 +100,13 @@ class _ProcessingPlanCache:
         self._lock = session_lock or asyncio.Lock()
 
     async def load(self, key: str) -> Optional[str]:
+        from ..database import AsyncSessionLocal
         async with self._lock:
-            row = await self.cache_repo.get_cache(self.db, key)
+            # Outline generation may spend minutes waiting for a provider.
+            # A read on the task session would leave a PostgreSQL transaction
+            # open throughout that wait and hit idle_in_transaction timeout.
+            async with AsyncSessionLocal() as session:
+                row = await self.cache_repo.get_cache(session, key)
         return row.get("analysis_json") if row else None
 
     async def store(self, key: str, payload: str) -> None:
@@ -208,6 +224,9 @@ class TaskService(ClipEditingMixin):
         only reused under the same cap.
         """
         payload = f"{cache_key}|wf:{spec.fingerprint()}|llm:{config.llm}|{config.rerank_llm}"
+        if spec.options.ai_montage:
+            director = 'funny' if spec.options.montage_mode == 'funny' else 'story'
+            payload += _prompt_revision(f'montage/{director}.py', 'workflows/prompts.py', 'workflows/outline.py')
         if spec.workflow == "topic":
             payload += f"|cap:{int(config.workflow_topic_max_clips)}"
         if spec.workflow != "highlights":
@@ -220,6 +239,7 @@ class TaskService(ClipEditingMixin):
     def _build_outline_cache_key(cache_key: str, config: Config) -> str:
         """Row holding the source outline, shared by every workflow and user."""
         payload = f"{cache_key}|{OUTLINE_VERSION}|{config.llm}|{config.rerank_llm}"
+        payload += _prompt_revision('workflows/prompts.py', 'workflows/outline.py')
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     async def _media_limits(self, user_id: Optional[str]) -> tuple[Optional[str], Optional[int]]:
@@ -530,6 +550,15 @@ class TaskService(ClipEditingMixin):
             # What to make is read from the task, so queued jobs and resumes
             # honour it with the ARQ job arguments unchanged.
             task_row = await self.task_repo.get_task_by_id(self.db, task_id) or {}
+            raw_options = task_row.get("workflow_options") or {}
+            if isinstance(raw_options, str):
+                raw_options = json.loads(raw_options)
+            if isinstance(raw_options, dict) and raw_options.get("script_to_video"):
+                from ..script_video.service import process as process_script_video
+                return await process_script_video(
+                    self, task_row, raw_options["script_to_video"],
+                    progress_callback, should_cancel, clip_ready_callback,
+                )
             spec = workflow_spec_from_task(task_row, clip_length)
             prior_outputs = bool(await self.clip_repo.get_clips_by_task(self.db, task_id))
             # New tasks already have an atomic acceptance charge. Recover queued
@@ -663,6 +692,8 @@ class TaskService(ClipEditingMixin):
                 }
 
             pipeline_start = perf_counter()
+            # Release read transactions before a potentially long Claude call.
+            await self.db.commit()
             result = await self.video_service.process_video_complete(
                 url=url,
                 source_type=source_type,
@@ -807,6 +838,14 @@ class TaskService(ClipEditingMixin):
                 )
 
                 async def render_clip():
+                    from ..media.reaction_layout import webcam_top_override
+                    token = webcam_top_override.set(spec.options.webcam_top)
+                    try:
+                        return await render_selected_layout()
+                    finally:
+                        webcam_top_override.reset(token)
+
+                async def render_selected_layout():
                     return await self.video_service.create_single_clip(
                         video_path,
                         render_segment,
@@ -823,6 +862,7 @@ class TaskService(ClipEditingMixin):
                         max_clip_seconds=max_clip_seconds,
                         include_broll=include_broll,
                         broll_session=broll_session,
+                        **({"ai_montage": True} if spec.options.ai_montage else {}),
                     )
 
                 clip_info = await render_clip()
@@ -1008,7 +1048,14 @@ class TaskService(ClipEditingMixin):
         except Exception as e:
             logger.error(f"Error processing task {task_id}: {e}")
             # Clear failed writes before recording the terminal error state.
-            await self.db.rollback()
+            try:
+                await self.db.rollback()
+            except SQLAlchemyError:
+                # PostgreSQL may have closed an idle transaction during an
+                # overloaded provider call. Recover the session so the error
+                # state is still written and the task never hangs at 51%.
+                logger.warning("Recovering task DB session after a closed transaction")
+                await self.db.invalidate()
             if pending_clip_path and pending_clip_path != video_path:
                 try:
                     if pending_clip_path.resolve().is_relative_to(clips_output_dir.resolve()):
@@ -1295,6 +1342,13 @@ class TaskService(ClipEditingMixin):
             video_id = extract_video_id(source_url)
             if video_id:
                 await queue_delete(self.db, MediaStorage().youtube_metadata_reference(video_id))
+        options = (task or {}).get("workflow_options") or {}
+        if isinstance(options, str):
+            options = json.loads(options)
+        script = options.get("script_to_video", {})
+        for reference in (script.get("voice"), script.get("music")):
+            if reference:
+                await queue_delete(self.db, reference)
         # Delete all clips for this task
         await self.clip_repo.delete_clips_by_task(self.db, task_id)
 

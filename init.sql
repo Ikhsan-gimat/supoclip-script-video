@@ -142,6 +142,12 @@ CREATE TABLE generated_clips (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS claude_usage (
+    id uuid PRIMARY KEY, model text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    input_tokens bigint, output_tokens bigint, cost numeric NOT NULL
+);
+
 CREATE TABLE processing_cache (
     cache_key VARCHAR(255) PRIMARY KEY,
     source_url TEXT NOT NULL,

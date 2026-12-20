@@ -25,3 +25,15 @@ docs/youtube-provider-registry*.json
 
 # Local agent checkouts
 .claude/worktrees/
+
+# Local render plans, media exports and operator credentials
+/exports/
+*.zip.part*
+*.pem
+*.key
+*.p12
+*.log
+.DS_Store
+.idea/
+.vscode/
+.pytest_cache/

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "reveal",
+    "file": "reveal.wav",
+    "kind": "sound",
+    "context": "short positive reveal",
+    "license": "CC0; original synthesized sound"
+  },
+  {
+    "id": "oops",
+    "file": "oops.wav",
+    "kind": "sound",
+    "context": "small harmless mistake or failed expectation",
+    "license": "CC0; original synthesized sound"
+  }
+]

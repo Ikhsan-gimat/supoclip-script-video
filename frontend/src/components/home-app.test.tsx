@@ -232,18 +232,14 @@ describe("when the server does not offer workflows", () => {
 
       expect(screen.queryByText("What do you want to make?")).not.toBeInTheDocument();
       expect(screen.queryByRole("radio", { name: /Series/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Instructions" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Instructions" })).toBeInTheDocument();
       expect(screen.getByText("Drop in a long video. Get back captioned, ready-to-post clips.")).toBeInTheDocument();
       expect(document.querySelector('[data-tour="workflow-picker"]')).toBeNull();
       openSettings();
-      expect(screen.queryByRole("tab", { name: /Advanced/ })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Upload limits and details" }));
       expect(screen.queryByRole("button", { name: "Take the tour" })).not.toBeInTheDocument();
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
-      // No rescue either: the link box behaves exactly as before.
-      pasteIntoUrl(`${LINK} make it a series`);
-      expect(urlInput().value).toBe(`${LINK} make it a series`);
       fireEvent.change(urlInput(), { target: { value: LINK } });
 
       const body = await submit("Generate clips");
@@ -296,22 +292,22 @@ describe("when only some workflows are open to everyone", () => {
     }),
   });
 
-  it("offers instructions and settings only on the open workflows", async () => {
+  it("offers instructions for highlights while keeping other workflows gated", async () => {
     workflowsResponse = partial;
     await renderHome();
 
     expect(screen.getByRole("radio", { name: /Series/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: /Recap/ })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Instructions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Instructions" })).toBeInTheDocument();
     openSettings();
     expect(screen.queryByRole("tab", { name: /Advanced/ })).not.toBeInTheDocument();
 
-    // Words after a link stay put: plain highlights can't take instructions.
+    // Words after a link become highlight instructions.
     pasteIntoUrl(`${LINK} only the funny bits`);
-    expect(urlInput().value).toBe(`${LINK} only the funny bits`);
+    expect(urlInput().value).toBe(LINK);
     fireEvent.change(urlInput(), { target: { value: LINK } });
     const body = await submit("Generate clips");
-    expect(Object.keys(body)).toEqual(LEGACY_KEYS);
+    expect(body.instructions).toBe("only the funny bits");
   });
 
   it("shows them once an open workflow is chosen", async () => {
@@ -801,4 +797,39 @@ describe("remembering settings between videos", () => {
     expect(last.createSettings).toMatchObject({ captionTemplate: "default", includeBroll: false, advanced: {} });
     expect(last.fontFamily).toBe("TikTokSans-Regular");
   });
+});
+
+
+it("sends AI Montage only when explicitly enabled", async () => {
+  await renderHome();
+  openSection(/AI Montage/);
+  const toggle = screen.getByRole("switch", { name: "AI Montage" });
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  fireEvent.change(urlInput(), { target: { value: LINK } });
+  const body = await submit("Generate clips");
+  expect(body.workflow_options).toMatchObject({ ai_montage: true });
+});
+
+it("sends funny montage mode with AI Montage", async () => {
+  await renderHome();
+  openSection(/AI Montage/);
+  fireEvent.click(screen.getByRole("switch", { name: "AI Montage" }));
+  fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "funny" } });
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  fireEvent.change(urlInput(), { target: { value: LINK } });
+  const body = await submit("Generate clips");
+  expect(body.workflow_options).toMatchObject({ ai_montage: true, montage_mode: "funny" });
+});
+
+it("enables webcam framing independently of AI Montage", async () => {
+  await renderHome();
+  openSection(/AI Montage/);
+  const toggle = screen.getByRole("switch", { name: "Webcam above gameplay" });
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  fireEvent.change(urlInput(), { target: { value: LINK } });
+  expect((await submit("Generate clips")).workflow_options).toEqual({ webcam_top: true });
 });

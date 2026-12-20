@@ -1,4 +1,5 @@
 {
+  "webcamTop": "Webcam above gameplay",
   "greeting": {
     "upLate": "Up late",
     "goodMorning": "Good morning",
@@ -297,7 +298,11 @@
       },
       "max_clips": {
         "label": "Number of clips",
-        "hint": "The most clips to make."
+        "hint": "Choose a maximum. Auto selects about one strong clip per five minutes."
+      },
+      "min_virality_score": {
+        "label": "Minimum quality score",
+        "hint": "Prefer clips scoring at least this high. If none meet it, keep only the strongest usable moment."
       },
       "match": {
         "label": "Topic match",
@@ -326,6 +331,9 @@
     },
     "choices": {
       "auto": "Automatic",
+      "1": "1 clip",
+      "3": "3 clips",
+      "5": "5 clips",
       "soft": "Soft fade",
       "hard": "Hard cut",
       "cliffhanger": "Leave people wanting the next part",
@@ -339,5 +347,12 @@
       "relaxed": "Allowed",
       "question": "A question"
     }
+  },
+  "montageMode": {
+    "label": "Mode",
+    "story": "Story",
+    "funny": "Funny moments",
+    "storyHint": "One finished story from several parts of the source.",
+    "funnyHint": "Up to 3 separate shorts: setup, punchline and reaction. Usually 15–45 seconds."
   }
 }

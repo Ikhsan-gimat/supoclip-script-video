@@ -16,7 +16,7 @@ from .settings import SettingValue, default_of, read_settings
 
 WORKFLOWS: tuple[str, ...] = ("highlights", "series", "topic", "recap", "trailer")
 Workflow = Literal["highlights", "series", "topic", "recap", "trailer"]
-WORKFLOW_PLAN_VERSION = "wf-v1"  # bump to invalidate cached plans (not transcripts)
+WORKFLOW_PLAN_VERSION = "wf-v2"  # bump to invalidate cached plans (not transcripts)
 OUTLINE_VERSION = "outline-v2"  # bump to invalidate cached outlines
 
 
@@ -41,9 +41,19 @@ class WorkflowOptions:
     instructions: str = ""  # any workflow; already normalized
     advanced: dict[str, SettingValue] = field(default_factory=dict)  # only non-default values (settings.py)
 
+    ai_montage: bool = False
+    montage_mode: str = 'story'
+    webcam_top: bool = False
+
     def to_json(self) -> dict[str, Any]:
         """Canonical, sorted, no empty values. Stored in tasks.workflow_options."""
         out: dict[str, Any] = {}
+        if self.webcam_top:
+            out["webcam_top"] = True
+        if self.ai_montage:
+            out["ai_montage"] = True
+            if self.montage_mode == 'funny':
+                out['montage_mode'] = 'funny'
         if self.advanced:
             out["advanced"] = dict(sorted(self.advanced.items()))
         if self.instructions:
@@ -67,6 +77,9 @@ class WorkflowOptions:
         topic = raw.get("topic")
         instructions = raw.get("instructions")
         return cls(
+            ai_montage=raw.get("ai_montage") is True,
+            webcam_top=raw.get("webcam_top") is True,
+            montage_mode='funny' if raw.get('montage_mode') == 'funny' else 'story',
             topic=topic.strip() if isinstance(topic, str) else "",
             part_count=_part_count(raw.get("part_count")),
             instructions=instructions.strip() if isinstance(instructions, str) else "",
@@ -76,6 +89,9 @@ class WorkflowOptions:
     def for_workflow(self, workflow: str) -> "WorkflowOptions":
         """Drop the options that do not apply to ``workflow``."""
         return WorkflowOptions(
+            ai_montage=self.ai_montage,
+            webcam_top=self.webcam_top,
+            montage_mode=self.montage_mode,
             topic=self.topic if workflow == "topic" else "",
             part_count=self.part_count if workflow == "series" else None,
             instructions=self.instructions,
@@ -91,8 +107,18 @@ class WorkflowSpec:
 
     @property
     def legacy(self) -> bool:
-        """Highlights without instructions or settings: the original pipeline."""
-        return self.workflow == "highlights" and not self.options.instructions and not self.options.advanced
+        """Highlights without instructions or settings use the original pipeline."""
+        return self.workflow == "highlights" and not self.options.ai_montage and not self.options.instructions and not self.options.advanced
+
+    @property
+    def basic_highlight_controls(self) -> bool:
+        """Basic highlight customization is available without the workflows feature gate."""
+        basic_highlight_settings = {"max_clips", "min_virality_score"}
+        return (
+            self.workflow == "highlights"
+            and set(self.options.advanced).issubset(basic_highlight_settings)
+            and bool(self.options.instructions or self.options.advanced or self.options.ai_montage)
+        )
 
     def setting(self, key: str) -> Optional[SettingValue]:
         """The creator's value for an advanced setting, else its default."""
@@ -124,6 +150,9 @@ class WorkflowSpec:
         # Absent when nothing is set, so plans cached before settings existed stay valid.
         if self.options.advanced:
             payload["advanced"] = self.options.advanced
+        if self.options.ai_montage:
+            payload["story_montage"] = 2
+            payload['montage_mode'] = self.options.montage_mode
         return _sha256(_canonical_json(payload))
 
 

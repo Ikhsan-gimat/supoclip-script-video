@@ -74,6 +74,11 @@ export const WORKFLOW_STORAGE_KEY = "supoclip.workflow";
  * `instructions` at the top level of the request; stored options include it.
  */
 export type WorkflowOptions = {
+  /** Deterministic mode manifest; accepted only by the Script-to-Video endpoint. */
+  script_to_video?: Record<string, unknown>;
+  ai_montage?: boolean;
+  webcam_top?: boolean;
+  montage_mode?: 'story' | 'funny';
   topic?: string;
   part_count?: number;
   instructions?: string;
@@ -120,6 +125,7 @@ export type WorkflowNote = {
 export type WorkflowErrorCode =
   | "source_too_short"
   | "no_story"
+  | "no_funny_moments"
   | "topic_not_found"
   | "recap_unsupported"
   | "trailer_unbuildable"
@@ -212,6 +218,8 @@ export type WorkflowPlanError = {
  * and `notes`.
  */
 export type WorkflowPlan = {
+  /** Script-to-Video local pre-render checks, without changing its edit plan. */
+  warnings?: string[];
   version: string;
   workflow: Workflow;
   language?: string | null;
@@ -340,7 +348,7 @@ export function defaultSort(workflow: Workflow): "score" | "timeline" {
   return workflow === "series" ? "timeline" : "score";
 }
 
-/** ~1 highlight per 5 minutes of source, capped like the backend's MAX_CLIPS default. */
+/** Auto aims for ~1 highlight per 5 minutes, with no forced minimum slate. */
 export function expectedHighlightCount(sourceSeconds?: number | null): number {
   if (!sourceSeconds) return 4;
   return Math.min(10, Math.max(1, Math.round(sourceSeconds / 300)));

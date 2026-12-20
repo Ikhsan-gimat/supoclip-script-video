@@ -147,9 +147,16 @@ def parse_workflow_request(data: dict, clip_length: str) -> WorkflowSpec:
             "INSTRUCTIONS_TOO_LONG", "Keep instructions under 500 characters."
         )
 
+    if raw_options.get('montage_mode', 'story') not in ('story', 'funny'):
+        raise WorkflowRequestError('INVALID_WORKFLOW_OPTIONS', 'montage_mode must be story or funny.')
+    if raw_options.get('montage_mode') == 'funny' and (workflow != 'highlights' or raw_options.get('ai_montage') is not True):
+        raise WorkflowRequestError('INVALID_WORKFLOW_OPTIONS', 'Funny moments requires Highlights with AI Montage enabled.')
     return WorkflowSpec(
         workflow=workflow,
         options=WorkflowOptions(
+            ai_montage=raw_options.get("ai_montage") is True,
+            webcam_top=raw_options.get("webcam_top") is True,
+            montage_mode=raw_options.get('montage_mode', 'story'),
             topic=topic,
             part_count=part_count,
             instructions=instructions,
@@ -293,7 +300,7 @@ async def allowed_workflows(
 
 
 def workflows_info(allowed: frozenset[str]) -> dict[str, Any]:
-    """``GET /tasks/workflows``. Nothing allowed: highlights without instructions only.
+    """``GET /tasks/workflows``. Basic highlights customization is always available.
 
     Plain highlights are always available; ``customizable`` says whether a
     workflow also takes instructions and advanced settings.
@@ -303,10 +310,11 @@ def workflows_info(allowed: frozenset[str]) -> dict[str, Any]:
         return {
             "id": workflow,
             "available": workflow in allowed or workflow == "highlights",
-            "customizable": workflow in allowed,
+            "customizable": workflow in allowed or workflow == "highlights",
             "min_source_seconds": MIN_SOURCE_SECONDS[workflow],
             # Settings are a workflows feature: nothing to render without access.
-            "settings": settings_schema(workflow) if workflow in allowed else [],
+            # Highlight instructions, count and quality are standard controls.
+            "settings": settings_schema(workflow) if workflow in allowed or workflow == "highlights" else [],
             **extra,
         }
 

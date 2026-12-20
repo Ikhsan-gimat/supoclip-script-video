@@ -1120,7 +1120,7 @@ async def plan_topic(pi: PlanInput) -> tuple[list[dict[str, Any]], dict[str, Any
         if candidate.retitle:
             candidate.hook_title = grounded_title(index, candidate)
     limit = max(1, int(get_config().workflow_topic_max_clips))
-    if pi.setting("max_clips") is not None:
+    if pi.setting("max_clips") is not None and str(pi.setting("max_clips")) != "auto":
         limit = min(limit, int(pi.setting("max_clips")))
     main = [candidate for candidate in eligible if not candidate.reserve_only]
     selected = main[:limit]

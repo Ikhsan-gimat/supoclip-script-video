@@ -94,8 +94,9 @@ def _legacy_environment(monkeypatch, tmp_path, *, analysis=None, max_clips=10):
     monkeypatch.setattr(VideoService, "_drop_static_segments", staticmethod(lambda _path, segments: segments))
     calls = []
 
-    async def fake_analyze(transcript, clip_signals=None, performance_context=None, clip_length="auto"):
-        calls.append({"transcript": transcript, "performance_context": performance_context, "clip_length": clip_length})
+    async def fake_analyze(transcript, clip_signals=None, performance_context=None, clip_length="auto", instructions=None):
+        calls.append({"transcript": transcript, "performance_context": performance_context, "clip_length": clip_length,
+                      "instructions": instructions})
         return analysis or _analysis_object()
 
     monkeypatch.setattr(VideoService, "analyze_transcript", staticmethod(fake_analyze))
@@ -175,8 +176,11 @@ async def test_highlights_from_fresh_analysis_match_the_golden_output(monkeypatc
         clip_length="medium",
     )
 
-    assert calls == [{"transcript": "Existing transcript", "performance_context": "Hooks with numbers win.",
-                      "clip_length": "medium"}]
+    assert len(calls) == 1
+    assert calls[0]["transcript"] == "Existing transcript"
+    assert calls[0]["performance_context"] == "Hooks with numbers win."
+    assert calls[0]["clip_length"] == "medium"
+    assert "Находи самые смешные, неожиданные и необычные моменты стрима" in calls[0]["instructions"]
     # The shortened opening drops below the medium minimum, so the first clip
     # is demoted; max_clips=2 then keeps the other two.
     assert result["segments_to_render"] == GOLDEN_FRESH_SEGMENTS
@@ -185,26 +189,14 @@ async def test_highlights_from_fresh_analysis_match_the_golden_output(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_highlights_fallback_window_matches_the_golden_output(monkeypatch, tmp_path):
+async def test_highlights_do_not_fall_back_to_a_random_window(monkeypatch, tmp_path):
     empty = SimpleNamespace(summary="Nothing", key_topics=[], most_relevant_segments=[])
     _legacy_environment(monkeypatch, tmp_path, analysis=empty)
 
-    result = await VideoService.process_video_complete(
-        "upload://source.mp4", "video_url", cached_transcript="[00:00 - 00:01] hello", clip_length="short",
-    )
-
-    assert result["segments_to_render"] == [
-        {
-            "start_time": "00:00", "end_time": "00:18", "text": "[00:00 - 00:01] hello",
-            "relevance_score": 0.25,
-            "reasoning": (
-                "AI analysis did not identify a strong standalone segment, "
-                "so SupoClip generated the first available portion of the video."
-            ),
-            "virality_score": 0, "hook_score": 0, "engagement_score": 0, "value_score": 0,
-            "shareability_score": 0, "hook_type": "fallback", "hook_title": None,
-        }
-    ]
+    with pytest.raises(ValueError, match="No highlight met the selected quality threshold"):
+        await VideoService.process_video_complete(
+            "upload://source.mp4", "video_url", cached_transcript="[00:00 - 00:01] hello", clip_length="short",
+        )
 
 
 # --- workflow branch -------------------------------------------------------
@@ -456,7 +448,9 @@ async def test_highlights_with_instructions_steer_the_analysis(monkeypatch, tmp_
         plan_cache=_MemoryPlanCache(), outline_cache_key="k",
     )
 
-    assert seen["instructions"] == "Only money stories"
+    assert "Находи самые смешные, неожиданные и необычные моменты стрима" in seen["instructions"]
+    assert "15–45 секунд" in seen["instructions"]
+    assert "Дополнительные пожелания автора:\nOnly money stories" in seen["instructions"]
     assert "workflow_plan" not in result
 
 

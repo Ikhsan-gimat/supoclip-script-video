@@ -52,9 +52,10 @@ async def plan_workflow(ctx: PlanContext) -> WorkflowResult:
     timeout it raises WorkflowError("plan_failed", ...).
     """
     workflow = ctx.spec.workflow
-    if workflow not in PLANNERS:
+    story_mode = workflow == 'highlights' and ctx.spec.options.ai_montage
+    if workflow not in PLANNERS and not story_mode:
         raise ValueError(f"plan_workflow does not plan {workflow!r}")
-    minimum = workflow_runtime_minimum_error(ctx.spec, ctx.source_seconds)
+    minimum = None if story_mode else workflow_runtime_minimum_error(ctx.spec, ctx.source_seconds)
     if minimum is not None:
         raise minimum
 
@@ -68,6 +69,7 @@ async def plan_workflow(ctx: PlanContext) -> WorkflowResult:
         logger.error("Workflow %s plan exceeded %.0fs", workflow, timeout)
         raise WorkflowError("plan_failed", _PLAN_FAILED) from error
     except WorkflowError as error:
+        error.details = {**(error.details or {}), "stats": stats.as_dict(time.monotonic() - started)}
         logger.info("Workflow %s plan ended with %s", workflow, error.code)
         raise
     except Exception as error:
@@ -99,7 +101,15 @@ async def _plan(ctx: PlanContext, stats: PlanStats) -> WorkflowResult:
         language=plan_language(index, ctx.transcript_data, outline.outline.language),
         stats=stats,
     )
-    segments, plan = await PLANNERS[ctx.spec.workflow](plan_input)
+    if ctx.spec.workflow == 'highlights' and ctx.spec.options.ai_montage:
+        if ctx.spec.options.montage_mode == 'funny':
+            from ..montage.funny import plan_funny
+            segments, plan = await plan_funny(plan_input)
+        else:
+            from ..montage.story import plan_story
+            segments, plan = await plan_story(plan_input)
+    else:
+        segments, plan = await PLANNERS[ctx.spec.workflow](plan_input)
     if not segments:
         # Every planner raises its own error before this; an empty plan is a bug.
         raise WorkflowError("plan_failed", _PLAN_FAILED)

@@ -1,0 +1,475 @@
+{
+  "$defs": {
+    "Focus": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "Time"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "width": {
+          "default": 0.1,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x"
+      ],
+      "title": "Focus",
+      "type": "object"
+    },
+    "Framing": {
+      "additionalProperties": false,
+      "properties": {
+        "verify_subject": {
+          "default": false,
+          "title": "Verify Subject",
+          "type": "boolean"
+        },
+        "intervals": {
+          "items": {
+            "$ref": "#/$defs/FramingInterval"
+          },
+          "maxItems": 12,
+          "title": "Intervals",
+          "type": "array"
+        },
+        "mode": {
+          "default": "adaptive",
+          "enum": [
+            "adaptive",
+            "contain",
+            "cover"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "focus": {
+          "items": {
+            "$ref": "#/$defs/Focus"
+          },
+          "maxItems": 32,
+          "title": "Focus",
+          "type": "array"
+        }
+      },
+      "title": "Framing",
+      "type": "object"
+    },
+    "FramingInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "End"
+        },
+        "mode": {
+          "enum": [
+            "contain",
+            "crop"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "x": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "end_x": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End X"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "mode"
+      ],
+      "title": "FramingInterval",
+      "type": "object"
+    },
+    "MusicAccent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "At"
+        },
+        "duration": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 30,
+          "title": "Duration",
+          "type": "number"
+        },
+        "gain": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Gain",
+          "type": "number"
+        }
+      },
+      "title": "MusicAccent",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source_start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Source Start"
+        },
+        "source_end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Source End"
+        },
+        "narration": {
+          "maxLength": 5000,
+          "title": "Narration",
+          "type": "string"
+        },
+        "voice_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voice File"
+        },
+        "voice_offset": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "Voice Offset"
+        },
+        "voice_carry": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "Voice Carry"
+        },
+        "playback_speed": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0.5,
+          "title": "Playback Speed",
+          "type": "number"
+        },
+        "game_volume": {
+          "default": 0.2,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Game Volume",
+          "type": "number"
+        },
+        "voice_volume": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 2,
+          "title": "Voice Volume",
+          "type": "number"
+        },
+        "extend_start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extend Start"
+        },
+        "extend_end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extend End"
+        },
+        "pause_before": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "Pause Before"
+        },
+        "pause_after": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "Pause After"
+        },
+        "framing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Framing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "brightness": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "title": "Brightness",
+          "type": "string"
+        },
+        "sound_effects": {
+          "items": {
+            "$ref": "#/$defs/SoundEffect"
+          },
+          "maxItems": 12,
+          "title": "Sound Effects",
+          "type": "array"
+        },
+        "music_accents": {
+          "items": {
+            "$ref": "#/$defs/MusicAccent"
+          },
+          "maxItems": 12,
+          "title": "Music Accents",
+          "type": "array"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Keywords",
+          "type": "array"
+        },
+        "duck_game_audio": {
+          "default": false,
+          "title": "Duck Game Audio",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "source_start",
+        "source_end",
+        "narration"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "SoundEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "impact",
+            "whoosh",
+            "riser",
+            "bass_hit",
+            "click"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 0,
+          "title": "At"
+        },
+        "volume": {
+          "default": 0.35,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "SoundEffect",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "default": 1,
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "scenes": {
+      "items": {
+        "$ref": "#/$defs/Scene"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Scenes",
+      "type": "array"
+    },
+    "music_volume": {
+      "default": 0.1,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Music Volume",
+      "type": "number"
+    },
+    "language": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z]{2}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Language"
+    },
+    "music_ducking": {
+      "default": true,
+      "title": "Music Ducking",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scenes"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

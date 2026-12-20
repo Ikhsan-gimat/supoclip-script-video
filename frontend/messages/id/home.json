@@ -1,4 +1,5 @@
 {
+  "webcamTop": "Webcam di atas permainan",
   "greeting": {
     "upLate": "Masih begadang",
     "goodMorning": "Selamat pagi",
@@ -297,7 +298,7 @@
       },
       "max_clips": {
         "label": "Jumlah klip",
-        "hint": "Jumlah klip paling banyak."
+        "hint": "Pilih jumlah maksimum. Otomatis memilih sekitar satu klip terbaik setiap lima menit."
       },
       "match": {
         "label": "Kecocokan topik",
@@ -322,6 +323,10 @@
       "ending": {
         "label": "Kalimat terakhir",
         "hint": "Trailer diakhiri dengan apa."
+      },
+      "min_virality_score": {
+        "label": "Skor kualitas minimum",
+        "hint": "Utamakan klip dengan skor setidaknya sebesar ini. Jika tidak ada yang memenuhi, simpan hanya momen terbaik yang layak."
       }
     },
     "choices": {
@@ -337,7 +342,17 @@
       "broad": "Izinkan yang mendekati",
       "strict": "Hanya topik yang persis",
       "relaxed": "Diizinkan",
-      "question": "Sebuah pertanyaan"
+      "question": "Sebuah pertanyaan",
+      "1": "1 klip",
+      "3": "3 klip",
+      "5": "5 klip"
     }
+  },
+  "montageMode": {
+    "label": "Mode",
+    "story": "Cerita",
+    "funny": "Momen lucu",
+    "storyHint": "Satu cerita lengkap dari beberapa bagian video.",
+    "funnyHint": "Hingga 3 klip dengan pengantar, lelucon, dan reaksi. Biasanya 15–45 detik."
   }
 }

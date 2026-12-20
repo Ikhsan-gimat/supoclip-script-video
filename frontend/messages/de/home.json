@@ -1,4 +1,5 @@
 {
+  "webcamTop": "Webcam über dem Gameplay",
   "greeting": {
     "upLate": "Noch wach",
     "goodMorning": "Guten Morgen",
@@ -297,7 +298,7 @@
       },
       "max_clips": {
         "label": "Anzahl der Clips",
-        "hint": "Höchstens so viele Clips werden erstellt."
+        "hint": "Lege eine Höchstzahl fest. Automatisch wird etwa ein starker Clip pro fünf Minuten ausgewählt."
       },
       "match": {
         "label": "Themenübereinstimmung",
@@ -322,6 +323,10 @@
       "ending": {
         "label": "Letzter Satz",
         "hint": "Womit der Trailer endet."
+      },
+      "min_virality_score": {
+        "label": "Mindestqualität",
+        "hint": "Bevorzuge Clips mit mindestens dieser Punktzahl. Erfüllt keiner den Wert, bleibt nur der stärkste brauchbare Moment."
       }
     },
     "choices": {
@@ -337,7 +342,17 @@
       "broad": "Ähnliche Treffer erlauben",
       "strict": "Nur das genaue Thema",
       "relaxed": "Erlaubt",
-      "question": "Eine Frage"
+      "question": "Eine Frage",
+      "1": "1 Clip",
+      "3": "3 Clips",
+      "5": "5 Clips"
     }
+  },
+  "montageMode": {
+    "label": "Modus",
+    "story": "Geschichte",
+    "funny": "Lustige Momente",
+    "storyHint": "Eine abgeschlossene Geschichte aus mehreren Teilen des Videos.",
+    "funnyHint": "Bis zu 3 Shorts mit Aufbau, Pointe und Reaktion. Meist 15–45 Sekunden."
   }
 }

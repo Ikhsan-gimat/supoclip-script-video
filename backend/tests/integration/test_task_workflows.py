@@ -263,9 +263,8 @@ async def test_rejections_happen_before_any_charge(
         {"workflow": "topic", "workflow_options": {"topic": "pricing"}},
         {"workflow": "recap"},
         {"workflow": "trailer"},
-        {"instructions": "Focus on the hiring story"},
-        {"workflow": "highlights", "workflow_options": {"instructions": "Focus"}},
-        {"workflow_options": {"advanced": {"max_clips": 3}}},
+        {"workflow": "series", "instructions": "Focus on the hiring story"},
+        {"workflow": "topic", "workflow_options": {"topic": "pricing", "instructions": "Focus"}},
     ],
 )
 async def test_gate_rejects_workflows_and_instructions_with_403_before_charging(
@@ -290,6 +289,8 @@ async def test_gate_rejects_workflows_and_instructions_with_403_before_charging(
     plain = await create_body(client, headers_for(user_id), workflow="highlights", instructions="   ")
     assert plain.status_code == 200, plain.text
     assert (await task_row(db_session, plain.json()["task_id"])).workflow == "highlights"
+    customized = await create_body(client, headers_for(user_id), instructions="Only funny parts")
+    assert customized.status_code == 200, customized.text
 
 
 @pytest.mark.asyncio
@@ -688,7 +689,7 @@ async def test_public_workflows_open_alone_while_the_rest_stay_limited(
     assert {name: item["available"] for name, item in entries.items()} == {
         "highlights": True, "series": False, "topic": True, "recap": False, "trailer": True,
     }
-    assert entries["highlights"]["customizable"] is False and entries["highlights"]["settings"] == []
+    assert entries["highlights"]["customizable"] is True and entries["highlights"]["settings"]
     assert entries["trailer"]["customizable"] is True and entries["trailer"]["settings"]
 
     def create(**fields):
@@ -700,11 +701,12 @@ async def test_public_workflows_open_alone_while_the_rest_stay_limited(
 
     allowed = await create(workflow="trailer", workflow_options={"advanced": {"spoilers": "relaxed"}})
     assert allowed.status_code == 200, allowed.text
+    highlights = await create(instructions="Only the funny parts")
+    assert highlights.status_code == 200, highlights.text
     for refused in (
         {"workflow": "series"},
         {"workflow": "recap"},
-        {"instructions": "Only the funny parts"},
-        {"workflow_options": {"advanced": {"max_clips": 3}}},
+        {"workflow": "series", "instructions": "Only funny parts"},
     ):
         response = await create(**refused)
         assert response.status_code == 403, (refused, response.text)

@@ -270,7 +270,12 @@
       "body": "Für genaue Schnitte brauchen wir Zeitmarken. Lade stattdessen die Datei hoch.",
       "cta": "Zurück zur Startseite"
     },
-    "highlightsInstead": "Stattdessen Highlights erstellen"
+    "highlightsInstead": "Stattdessen Highlights erstellen",
+    "no_funny_moments": {
+      "title": "Keine vollständigen lustigen Momente gefunden",
+      "body": "Versuche einen anderen Ausschnitt oder normale Highlights.",
+      "cta": "Stattdessen Highlights erstellen"
+    }
   },
   "clipLoadFailed": "Dieser Clip konnte nicht geladen werden.",
   "retryPlayback": "Wiedergabe erneut versuchen",
@@ -283,5 +288,7 @@
       "bumps": "Der Weg ist gerade etwas holprig. Wir arbeiten uns durch—noch ein wenig Geduld.",
       "slower": "Heute läuft es etwas langsamer als sonst. Wir bleiben dran."
     }
-  }
+  },
+  "failedBodyEmpty": "Die Verarbeitung ist fehlgeschlagen. Versuche die Generierung erneut.",
+  "failedBodyOverloaded": "Claude ist vorübergehend überlastet (HTTP 529). Versuche diese Generierung später erneut; Upload und fertige Clips bleiben erhalten."
 }

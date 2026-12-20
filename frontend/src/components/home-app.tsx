@@ -171,6 +171,9 @@ export default function HomeApp() {
   const [addSubtitles, setAddSubtitles] = useState(true);
   const [brollAvailable, setBrollAvailable] = useState(false);
   const [includeBroll, setIncludeBroll] = useState(false);
+  const [aiMontage, setAiMontage] = useState(false);
+  const [webcamTop, setWebcamTop] = useState(false);
+  const [montageMode, setMontageMode] = useState<'story' | 'funny'>('story');
   const [cutLongPauses, setCutLongPauses] = useState(true);
   const [pauseThresholdMs, setPauseThresholdMs] = useState("1200");
   const [removeFillerWords, setRemoveFillerWords] = useState(true);
@@ -211,12 +214,13 @@ export default function HomeApp() {
   const awaitingWorkflows = workflowsInfo === null && workflow !== "highlights";
   const advancedSchema = workflowsInfo?.workflows.find((entry) => entry.id === activeWorkflow)?.settings ?? [];
   // Some workflows can be open to everyone while customizing highlights stays limited.
-  const instructionsOffered = workflowsEnabled
-    && workflowsInfo?.workflows.find((entry) => entry.id === activeWorkflow)?.customizable !== false;
+  const instructionsOffered = activeWorkflow === "highlights" || (workflowsEnabled
+    && workflowsInfo?.workflows.find((entry) => entry.id === activeWorkflow)?.customizable !== false);
   const advancedValues = advancedByWorkflow[activeWorkflow] ?? {};
-  const advancedChanges = workflowsEnabled ? changedSettings(advancedSchema, advancedValues) : {};
+  const advancedAvailable = workflowsEnabled || activeWorkflow === "highlights";
+  const advancedChanges = advancedAvailable ? changedSettings(advancedSchema, advancedValues) : {};
   const advancedCount = Object.keys(advancedChanges).length;
-  const advancedProblem = workflowsEnabled ? invalidSetting(advancedSchema, advancedValues) : null;
+  const advancedProblem = advancedAvailable ? invalidSetting(advancedSchema, advancedValues) : null;
   const usesWorkflowLength = WORKFLOW_LENGTHS.has(activeWorkflow);
   const lengthWorkflow = activeWorkflow as LengthWorkflow;
   const workflowLength: ClipLength = workflowLengths[lengthWorkflow] ?? "auto";
@@ -309,6 +313,8 @@ export default function HomeApp() {
   }
 
   function resetCreateSettings() {
+    setAiMontage(false);
+    setMontageMode('story');
     chooseClipLength("auto");
     setFontFamily(null);
     setFontSize(null);
@@ -643,7 +649,7 @@ export default function HomeApp() {
     t(`framingOptions.${outputFormat}.label`),
   ].join(" · ");
   // Cleanup is on by default, so it isn't counted as a change here; its own section shows what's on.
-  const changedCount = advancedCount + (includeBroll ? 1 : 0);
+  const changedCount = advancedCount + (includeBroll ? 1 : 0) + (aiMontage ? 1 : 0);
   const settingsChanged = changedCount > 0 || selectedLength !== "auto" || partCount !== "auto" || customized || !addSubtitles;
 
   // Only what is valid is remembered, so a half-typed number never comes back to block the form.
@@ -787,6 +793,9 @@ export default function HomeApp() {
       };
       // Plain highlights without instructions sends exactly the request it always has.
       const options: WorkflowOptions = {};
+      if (aiMontage) options.ai_montage = true;
+      if (webcamTop && outputFormat === "vertical") options.webcam_top = true;
+      if (aiMontage && activeWorkflow === 'highlights' && montageMode === 'funny') options.montage_mode = 'funny';
       if (activeWorkflow !== "highlights") {
         request.workflow = activeWorkflow;
         if (activeWorkflow === "topic") options.topic = normalizeTopic(topic);
@@ -875,6 +884,7 @@ export default function HomeApp() {
         {upgradeState?.needsPayment && <PaymentFailedBanner className="mb-8" />}
 
         <div className="mx-auto max-w-3xl animate-rise">
+          <div className="mb-4 text-center"><Link href="/script-to-video" className="text-sm font-medium underline underline-offset-4">Script-to-Video · Assemble from your script and narration</Link></div>
           <h1 className="text-center font-display text-3xl font-bold tracking-tight sm:text-[2.6rem] sm:leading-tight">
             {greetingText(t, session.user.name)}
           </h1>
@@ -1303,6 +1313,28 @@ export default function HomeApp() {
                   </div>
                     </div>
                   ) },
+                  { id: "montage", label: "AI Montage", icon: <Clapperboard />, value: aiMontage ? t("composerSettings.on") : t("composerSettings.off"), content: (
+                    <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <label htmlFor="ai-montage" className="text-sm font-medium">AI Montage</label>
+                      <Switch id="ai-montage" checked={aiMontage} onCheckedChange={setAiMontage} disabled={controlsDisabled} />
+                    </div>
+                    {outputFormat === "vertical" && <div className="flex items-center justify-between gap-4">
+                      <label htmlFor="webcam-top" className="text-sm font-medium">{t("webcamTop")}</label>
+                      <Switch id="webcam-top" checked={webcamTop} onCheckedChange={setWebcamTop} disabled={controlsDisabled} />
+                    </div>}
+                    {aiMontage && activeWorkflow === 'highlights' && <div className="space-y-1.5">
+                      <label htmlFor="montage-mode" className="text-xs font-medium">{t('montageMode.label')}</label>
+                      <select id="montage-mode" value={montageMode} disabled={controlsDisabled}
+                        onChange={(e) => setMontageMode(e.target.value as 'story' | 'funny')}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                        <option value="story">{t('montageMode.story')}</option>
+                        <option value="funny">{t('montageMode.funny')}</option>
+                      </select>
+                      <p className="text-xs text-muted-foreground">{t(montageMode === 'funny' ? 'montageMode.funnyHint' : 'montageMode.storyHint')}</p>
+                    </div>}
+                    </div>
+                  ) },
                   ...(brollAvailable ? [{ id: "broll", label: t("broll"), icon: <Clapperboard />, value: includeBroll ? t("composerSettings.on") : t("composerSettings.off"), content: (
                     <div className="flex items-center justify-between gap-4">
                       <div>
@@ -1312,7 +1344,7 @@ export default function HomeApp() {
                       <Switch id="include-broll" checked={includeBroll} onCheckedChange={setIncludeBroll} disabled={controlsDisabled} />
                     </div>
                   ) }] : []),
-                  ...(workflowsEnabled && advancedSchema.length > 0 ? [{ id: "advanced", label: t("advanced.chip"), icon: <SlidersHorizontal />, count: advancedCount, content: (
+                  ...(advancedAvailable && advancedSchema.length > 0 ? [{ id: "advanced", label: t("advanced.chip"), icon: <SlidersHorizontal />, count: advancedCount, content: (
                     <WorkflowAdvancedSettings
                       schema={advancedSchema}
                       values={advancedValues}

@@ -118,11 +118,20 @@ def test_the_worker_reads_leniently():
     assert workflow_spec_from_task(row, "auto").options.advanced == {"max_points": 4}
 
 
-def test_the_schema_is_published_only_with_access():
+def test_highlights_are_standard_and_other_settings_require_access():
     enabled = {entry["id"]: entry for entry in workflows_info(frozenset(WORKFLOWS))["workflows"]}
     assert {item["key"] for item in enabled["series"]["settings"]} >= {"cold_open", "part_labels", "endings", "coverage", "hook_title", "junction_style"}
-    assert {"key": "max_clips", "type": "int", "default": None, "min": 1, "max": 10} in enabled["highlights"]["settings"]
-    assert all(entry["settings"] == [] for entry in workflows_info(frozenset())["workflows"])
+    highlights = [
+        {"key": "max_clips", "type": "enum", "default": "auto", "choices": ["auto", "1", "3", "5"]},
+        {"key": "min_virality_score", "type": "int", "default": 50, "min": 0, "max": 100},
+    ]
+    assert enabled["highlights"]["settings"] == highlights
+    limited = {item["id"]: item for item in workflows_info(frozenset())["workflows"]}
+    assert limited["highlights"]["settings"] == highlights
+    assert limited["highlights"]["customizable"] is True
+    for workflow in ("series", "topic", "recap", "trailer"):
+        assert limited[workflow]["settings"] == []
+        assert limited[workflow]["customizable"] is False
     json.dumps(settings_schema("recap"))
 
 
@@ -196,6 +205,19 @@ def test_nothing_set_leaves_segments_alone():
     segment = _segment([0.1])
     apply_output_settings(_spec("series"), [segment])
     assert segment == _segment([0.1])
+
+
+@pytest.mark.parametrize("mode", ["story", "funny"])
+@pytest.mark.parametrize("advanced", [{"max_clips": "1"}, {"min_virality_score": 75}])
+def test_highlights_montage_keeps_its_own_output_settings(mode, advanced):
+    spec = WorkflowSpec(
+        "highlights",
+        WorkflowOptions(ai_montage=True, montage_mode=mode, advanced=advanced),
+        "auto",
+    )
+    segment = _segment([0.0], burn_hook_title=False)
+    apply_output_settings(spec, [segment])
+    assert segment == _segment([0.0], burn_hook_title=False)
 
 
 # -- series -----------------------------------------------------------------------------------

@@ -13,7 +13,17 @@ import {
   setCaptionVisualSize,
   renderSegments,
   splitSegment,
+  repairShortSegments,
 } from "./document";
+
+it("repairs a sub-frame cut against the source end without moving other cuts", () => {
+  const first = { id: "intro", start: 0, end: 1 };
+  const doc = { ...draft, segments: [first, { id: "tail", start: 2.99, end: 3 }] };
+  const fixed = repairShortSegments(doc, 3);
+  expect(fixed.segments[0]).toBe(first);
+  expect(fixed.segments[1]).toEqual({ id: "tail", start: 2.96, end: 3 });
+  expect(repairShortSegments(fixed, 3)).toBe(fixed);
+});
 import { draft } from "./document.test-fixture";
 
 it("keeps placements local to a caption occurrence across splits and repeated footage", () => {

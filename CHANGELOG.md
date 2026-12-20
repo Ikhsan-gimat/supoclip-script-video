@@ -4,6 +4,115 @@ What changed in SupoClip for people using the product. Newest dates are first.
 
 Add a line here when a pull request changes something a user can see. Use **New**, **Improved**, **Fixed**, or **Under the hood**, describe the change in plain language, and link the pull request. Skip internal-only work, or fold it into one **Under the hood** line. Do not include customer names, email addresses, user IDs, or anything else private.
 
+## 2026-12-05
+
+- **Fixed:** Long video analyses have more time to finish and can switch from Sonnet to Haiku when the gateway times out. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+## 2026-12-03
+
+- **Fixed:** AI Montage in Highlights completes planning when advanced clip settings are selected, including Funny moments with a webcam layout. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **Fixed:** Script-to-Video checks proposed close-ups against detected subjects, follows a moving subject and returns to a wide view when the action cannot fit. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **Improved:** Script-to-Video sends Claude montage proposals through Striver API using a server-side key. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+## 2026-12-02
+
+- **Improved:** Claude proposals in Script-to-Video combine a reusable editing style with instructions for individual videos. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **New:** Script-to-Video can request a Claude edit proposal from selected gameplay frames and timed narration. Review the JSON before rendering, or use timed close-ups and wide shots directly in your own plan. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **Improved:** Script-to-Video follows detected characters and objects locally, pans with the action, and can return from a wide view to a vertical crop within the same scene. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+## 2026-12-01
+
+- **Fixed:** Script-to-Video preserves full gameplay when a smoothed camera would lose fast action, combines overlapping music accents without inverted volume, and keeps older descriptive sound-effect JSON importable. Scene analysis can be cancelled promptly and times out with a warning instead of hanging. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **Improved:** Script-to-Video adds smooth adaptive framing with full-frame fallback, gentle dark-scene correction, larger safe-zone word captions and JSON keyword accents. Local sound effects, music accents and voice-driven ducking keep the original narration timing. Scene quality and 45–60-second duration warnings preserve the edit plan, and exports receive codec and synchronization checks. ([Fork notes](https://github.com/Ikhsan-gimat/supoclip-script-video/blob/script-video/MY_CHANGES.md))
+
+- **Fixed:** Script-to-Video imports plan format, scene counts and estimated duration, and clearly warns when game-sound highlight or ducking recommendations cannot be applied. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Script-to-Video accepts linear game-audio volume and notes from edit plans and preserves scenes with original dialogue and no narration without losing narrator timing. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-30
+
+
+- **Fixed:** Script-to-Video keeps each complete source scene with its narration, adjusts video speed without changing the voice, prevents accumulated scene drift and long frozen endings, and preserves the full gameplay frame by default. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Script-to-Video renders source scenes one at a time to prevent memory exhaustion on long gameplay videos, with progress for each scene. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Script-to-Video imports numeric scene IDs, narration pauses and game-audio levels from Gemini plans, explains unsupported recommendations, and uses the plan source URL when the source field contains the app page address. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **New:** Script-to-Video assembles gameplay from a JSON edit plan and one narration file, with local word alignment, timing warnings, script captions and vertical export. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Story montage reuses saved AI decisions, including unsuccessful ones, instead of paying for the same planning again. Automatic story repair calls are disabled; failed plans retain validation reasons and usage statistics. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-28
+
+- **New:** Select webcam and gameplay regions directly on a clip frame and choose a stacked, equal split or single-panel vertical layout in the editor. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Improved:** Webcam framing also checks for stable side panels away from the corners and looks for faces in profile. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **New:** Choose webcam-above-gameplay framing for each vertical generation in montage settings. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Updated Story, Funny and outline prompts invalidate their shared analysis cache entries. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **New:** Re-edit in the clip editor uses the selected draft and its timed transcript to propose another cut through the configured editor provider. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **New:** An optional gameplay layout places a detected corner webcam above the game in vertical clips. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **New:** The Claude-compatible gateway records Haiku and Sonnet token usage and can reserve estimated costs against a shared configurable budget. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Improved:** The montage director can reuse a validated edit plan after a worker restart when the clip content and directing inputs match. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** The manual editor keeps very short trims saveable, including cuts recovered from a browser draft. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-26
+
+- **Fixed:** Optional montage accents extending beyond the video are shortened or omitted without changing the selected scenes or losing the clip. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Russian-language AI Montage clips with disabled hook titles no longer fail during the language check. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Verbose internal explanations from the montage director no longer reject an otherwise valid edit. Timing, visible text and effect limits remain enforced. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Exhausted Claude retries retain a safe, recognizable failure type so montage recovery works without exposing provider responses. Story and Funny prompts now require clearer causal context and evidenced payoffs. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** When the montage provider is temporarily unavailable, selected clips retain timed captions and an editable master. Rendering and invalid-plan errors are no longer silently treated as successful montage. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Story and Funny generation now keep a successfully rendered clip and continue the remaining clips when Claude times out during the optional detailed montage pass. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Provider calls that delay cancellation no longer keep AI Montage waiting indefinitely after its timeout. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** When the configured Claude gateway repeatedly returns 529 or 503 for Sonnet, the final attempt can use the configured Haiku model. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Failed generations now explain Claude HTTP 529 overload and do not claim that clips were completed when none were saved. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** A Claude 529 overload no longer leaves video tasks stuck in processing after PostgreSQL closes an idle transaction; exhausted provider retries stop promptly and the task can be resumed. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-25
+
+- **New:** AI Montage offers Funny moments alongside Story: up to three separate shorts with setup, punchline and reaction, preserving comic pauses and reporting when no suitable episodes are found. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** AI Montage now plans one short story from the full source transcript and its story map, selecting short excerpts rather than joining entire highlights. Story plans have a separate cache; a missing story is reported explicitly. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Improved:** AI Montage can assemble a coherent story from related highlights, use timestamped visual contact sheets and content-based editing skills, check local sound and motion cues, review its edit with Sonnet and inspect the final render with Haiku. It rejects placeholder graphics and mismatched-language text. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-24
+
+- **New:** Optional AI Montage uses your configured Claude to direct content-based cuts, zooms, replays, speed changes and local reaction inserts, while keeping timed captions editable in Video Editor. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Fixed:** Local YouTube imports use a newer yt-dlp release to handle current video metadata and download challenges. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-19
+
+- **Improved:** New highlights prioritize funny, surprising and self-contained stream moments, with a strong opening and a 15–45 second target. Creator instructions are available when creating highlights on standard accounts. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+## 2026-11-18
+
+- **Improved:** Self-hosted installations can select a custom OpenAI-compatible API endpoint for clip analysis, including Claude through a compatible gateway. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
+- **Improved:** Highlight generation no longer forces five clips. Choose Auto, 1, 3 or 5 clips and set a minimum quality score so weak moments are left out. ([PR pending](https://github.com/FujiwaraChoki/supoclip/pulls))
+
 ## 2026-11-16
 
 - **Improved:** Accounts can process two videos at once, reducing waits when several videos are queued. ([#418](https://github.com/FujiwaraChoki/supoclip/pull/418))

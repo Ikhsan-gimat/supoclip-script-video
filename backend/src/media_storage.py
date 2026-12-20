@@ -31,7 +31,7 @@ from .config import get_config
 from .editor_document import atomic_json
 from .media.upload_limits import upload_too_large_detail
 
-SIDECARS = (".source_map.json", ".transcript_cache.json")
+SIDECARS = (".source_map.json", ".transcript_cache.json", ".montage.mp4")
 PART_BYTES = 64 * 1024 * 1024
 VIDEO_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".3gp", ".3g2", ".mts", ".m2ts", ".ts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogv", ".vob", ".mxf", ".asf"}
 STORAGE_ERRORS = (Boto3Error, BotoCoreError, ClientError, OSError)

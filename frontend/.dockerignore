@@ -48,3 +48,14 @@ pids
 # Temporary folders
 .tmp
 .temp
+
+# Exclude private overrides and local artifacts from the build context.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.log
+**/exports
+**/*.zip.part*

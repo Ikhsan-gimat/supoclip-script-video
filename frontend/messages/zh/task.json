@@ -270,7 +270,12 @@
       "body": "精确剪辑需要时间戳。请改为上传文件。",
       "cta": "返回首页"
     },
-    "highlightsInstead": "改为生成精彩片段"
+    "highlightsInstead": "改为生成精彩片段",
+    "no_funny_moments": {
+      "title": "未找到完整的搞笑片段",
+      "body": "请尝试其他片段或生成普通精彩集锦。",
+      "cta": "改为生成精彩片段"
+    }
   },
   "clipLoadFailed": "无法加载此片段。",
   "retryPlayback": "重新播放",
@@ -283,5 +288,7 @@
       "bumps": "路上有点小颠簸，我们正在处理，再给我们一点时间。",
       "slower": "这次的节奏比平时慢一点，我们还在继续努力。"
     }
-  }
+  },
+  "failedBodyEmpty": "处理失败。请重试生成。",
+  "failedBodyOverloaded": "Claude 暂时过载（HTTP 529）。请稍后重试此任务；上传的视频和已完成的片段仍会保留。"
 }

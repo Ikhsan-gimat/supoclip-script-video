@@ -10,6 +10,7 @@ from .contracts import WORKFLOW_PLAN_VERSION, PlanContext, WorkflowSpec
 from .language import LANGUAGE_NAMES, language_name, normalize_language_code
 from .llm import PlanStats
 from .outline import OutlineResult
+from .settings import PLANNED_WORKFLOWS
 from .units import UnitIndex
 
 Range = tuple[float, float]
@@ -101,7 +102,8 @@ def apply_output_settings(spec: WorkflowSpec, segments: list[dict[str, Any]]) ->
     A hidden title stays the clip's name in the app; only the burn-in goes.
     A cold open's junction stays a hard cut whatever the style: it is a jump in time.
     """
-    if not spec.options.advanced:
+    # Highlights montage has its own cuts/titles and no shared output settings.
+    if spec.workflow not in PLANNED_WORKFLOWS or not spec.options.advanced:
         return
     style = spec.setting("junction_style")
     for segment in segments:

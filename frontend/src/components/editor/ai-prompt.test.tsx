@@ -29,6 +29,15 @@ function completed() {
   return { status: "completed", changed: true, summary: "Muted the clip.", document: { ...draft, muted: true } };
 }
 
+it("re-edits only the selected clip draft", async () => {
+  request.mockImplementation(hangUntilAborted);
+  setup();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Re-edit" })); });
+  expect(request.mock.calls[0][0]).toBe("/editor/ai");
+  expect(request.mock.calls[0][2]).toMatchObject({ basis: "clip.mp4", document: draft });
+});
+
 function hangUntilAborted(_url: string, _method?: string, _body?: unknown, signal?: AbortSignal): Promise<never> {
   return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason), { once: true }));
 }

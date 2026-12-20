@@ -17,7 +17,7 @@ import {
 } from "@/lib/workflows";
 
 export const WORKFLOW_ERROR_CODES: readonly WorkflowErrorCode[] = [
-  "source_too_short", "no_story", "topic_not_found", "recap_unsupported", "trailer_unbuildable",
+  "source_too_short", "no_story", "no_funny_moments", "topic_not_found", "recap_unsupported", "trailer_unbuildable",
   "analysis_incomplete", "plan_failed", "render_incomplete", "transcript_untimed",
 ];
 

@@ -124,6 +124,8 @@ interface Props {
   brollId: string | null;
   selectBroll: (id: string | null) => void;
 }
+import { PanelPicker } from "./panel-picker";
+
 export function Inspector({
   doc,
   asset,
@@ -638,6 +640,8 @@ export function Inspector({
             </Section>
           </TabsContent>
           <TabsContent value="framing" className="space-y-6 p-4">
+            <PanelPicker frame={doc.framing} endpoint={endpoint} time={time}
+              change={patch=>update(d=>({...d,framing:{...d.framing,...patch}}))}/>
             <Section
               title={t("framing.title")}
               description={t("framing.description")}

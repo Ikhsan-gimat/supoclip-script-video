@@ -678,7 +678,7 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
         workflow_spec = parse_workflow_request(data, clip_length)
     except WorkflowRequestError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.to_detail()) from None
-    if not workflow_spec.legacy and not await workflow_allowed_for(
+    if not workflow_spec.legacy and not workflow_spec.basic_highlight_controls and not await workflow_allowed_for(
         db, user_id, workflow_spec.workflow, platform=client_platform(request)
     ):
         error = workflow_not_available()
@@ -701,6 +701,10 @@ async def _create_task(request: Request, db: AsyncSession, attempt: SourceAttemp
         "clip_length": clip_length,
         "cleanup_settings": cleanup_settings,
     }
+    if workflow_spec.options.ai_montage:
+        upload_options["ai_montage"] = True
+    if workflow_spec.options.webcam_top:
+        upload_options["webcam_top"] = True
     if not workflow_spec.legacy:
         # Plain highlights keep their existing key. The key is a hash, so topic
         # and instructions never leave the process.
@@ -1737,7 +1741,7 @@ async def resume_task(
             # The rollout gate holds for resumes too: switching it off (or
             # leaving the allowlist) stops a workflow task from running again.
             spec = workflow_spec_from_task(task, "auto")  # the length never decides the gate
-            if not spec.legacy and not await workflow_allowed_for(
+            if not spec.legacy and not spec.basic_highlight_controls and not await workflow_allowed_for(
                 db, task["user_id"], spec.workflow, platform=client_platform(request)
             ):
                 error = workflow_not_available()

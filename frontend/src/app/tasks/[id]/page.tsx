@@ -194,16 +194,18 @@ export default function TaskPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [task, setTask] = useState<TaskDetails | null>(null);
+  const [clips, setClips] = useState<Clip[]>([]);
   const failureCode = task?.status === "error" && isWorkflowErrorCode(task.error_code) ? task.error_code : null;
   // Source failures a retry can't fix get their own explanation.
-  const failedBody = task?.error_code === "youtube_age_restricted"
+  const failedBody = task?.status !== "error" || failureCode ? "" : task?.error_code === "youtube_age_restricted"
     ? t("failedBodyAgeRestricted")
     : task?.error_code === "youtube_geo_restricted"
       ? t("failedBodyGeoRestricted")
-      : t("failedBody");
+      : task?.progress_message?.includes("HTTP 529") && t.has("failedBodyOverloaded")
+        ? t("failedBodyOverloaded")
+        : clips.length === 0 && t.has("failedBodyEmpty") ? t("failedBodyEmpty") : t("failedBody");
   // Next steps on the failure screen stay inside what this user may make.
   const workflowsInfo = useWorkflowsInfo(Boolean(failureCode));
-  const [clips, setClips] = useState<Clip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -782,10 +784,11 @@ export default function TaskPage() {
   const hasClips = task?.status === "completed" && clips.length > 0;
   const isActive = task?.status === "processing" || task?.status === "queued";
   const workflow = taskWorkflow(task);
+  const isScriptVideo = Boolean(task?.workflow_options?.script_to_video);
   const plan = task?.workflow_plan ?? null;
   const isSeries = workflow === "series";
   // Series keep story order and recaps/trailers are one video, so only highlights and topic clips sort.
-  const sortable = !isSeries && !SINGLE_OUTPUT.has(workflow);
+  const sortable = !isScriptVideo && !isSeries && !SINGLE_OUTPUT.has(workflow);
   const sortedClips = isSeries
     ? orderedParts(clips)
     : sortable && sortBy === "score"
@@ -800,10 +803,10 @@ export default function TaskPage() {
   const seriesIncomplete = isSeries && unfinishedSeries(task?.status, plan, clips) !== null;
   const topicName = plan?.topic?.query || task?.workflow_options?.topic || plan?.title || "";
   const instructions = task?.workflow_options?.instructions?.trim();
-  const expectedTotal = task
+  const expectedTotal = isScriptVideo ? 1 : task
     ? (isSeries && plan?.parts?.length) || expectedOutputs(workflow, task.source_duration_seconds, task.workflow_options?.part_count)
     : 0;
-  const workflowBadge = workflow === "highlights" ? null
+  const workflowBadge = isScriptVideo ? "Script-to-Video" : workflow === "highlights" ? null
     : workflow === "series"
       ? (partTotal || task?.workflow_options?.part_count
         ? t("workflowBadge.series", { count: partTotal || task?.workflow_options?.part_count || 0 })
@@ -935,6 +938,14 @@ export default function TaskPage() {
               <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                 {planNotes.map((note) => <li key={note.code}>{note.text}</li>)}
               </ul>
+            )}
+            {isScriptVideo && Boolean(plan?.warnings?.length) && (
+              <details className="mt-3 rounded border border-amber-500 p-3 text-sm" open>
+                <summary>Script-to-Video: review scene quality warnings</summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {plan?.warnings?.map((warning, index) => <li key={index}>{warning}</li>)}
+                </ul>
+              </details>
             )}
           </div>
 

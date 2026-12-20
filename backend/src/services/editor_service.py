@@ -12,6 +12,7 @@ import functools
 import json
 import logging
 import re
+import shutil
 import subprocess
 import threading
 import uuid
@@ -771,6 +772,28 @@ async def prepare_editor(ctx, task_id: str, clip_id: str, filename: str):
                 or clip["filename"] != filename
             ):
                 raise EditorPrepareError("The original clip changed. Reopen the editor.")
+            # Montage has a new timeline. Its clean master and timed document
+            # travel with the clip in the bucket, never just worker scratch.
+            metadata_path = await run_in_thread(storage.local_path, clip["file_path"], metadata_only=True)
+            map_path = clip_source_map_path(metadata_path)
+            montage = json.loads(map_path.read_text()).get("montage") if map_path.exists() else None
+            if montage:
+                local_clip = await run_in_thread(storage.local_path, clip["file_path"])
+                master = local_clip.with_suffix(".montage.mp4")
+                if not master.is_file():
+                    raise EditorPrepareError("The clean AI Montage master is unavailable. Restore the clip media and retry.")
+                directory.mkdir(parents=True, exist_ok=True)
+                for name in EDITOR_MEDIA_NAMES:
+                    (directory / name).unlink(missing_ok=True)
+                await run_in_thread(shutil.copyfile, master, directory / "clean.mp4")
+                metadata = await run_in_thread(make_assets, directory)
+                initial = EditDocument.model_validate(montage["document"]).validate_duration(metadata["duration"]).model_dump()
+                metadata["mediaVersion"] = uuid.uuid4().hex
+                metadata["aiMontage"] = True
+                await run_in_thread(storage.publish_editor_media, directory)
+                await run_in_thread(write_media_version, directory, metadata["mediaVersion"])
+                await store.finish_prepare(key, task_id, clip_id, filename, metadata, initial)
+                return
             ranges = await run_in_thread(service._get_clip_source_ranges, clip)
             source_url, source_type = task.get("source_url"), task.get("source_type")
             mode = task.get("processing_mode") or service.config.default_processing_mode

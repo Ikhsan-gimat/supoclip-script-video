@@ -530,7 +530,7 @@ def _passage_breaks(
     return breaks
 
 
-def _chunk_bounds(word_count: int, chunk_size: int, breaks: List[int]):
+def _chunk_bounds(word_count: int, chunk_size: int, breaks: List[int], *, align_grid: bool = False):
     """Caption lines of ``chunk_size`` words that never straddle a passage break.
 
     A line showing the next beat's words before the cut would give the edit away.
@@ -538,7 +538,7 @@ def _chunk_bounds(word_count: int, chunk_size: int, breaks: List[int]):
     start = 0
     for limit in [*sorted(set(breaks)), word_count]:
         while start < min(limit, word_count):
-            stop = min(limit, word_count, start + chunk_size)
+            stop = min(limit, word_count, (start // chunk_size + 1) * chunk_size if align_grid else start + chunk_size)
             yield start, stop
             start = stop
 
@@ -605,6 +605,12 @@ def build_assemblyai_ass_subtitles(
 
     relevant_words: List[Dict[str, Any]] = list(caption_words or [])
     passage_breaks: List[int] = []
+    # Script scene IDs survive editor round-trips. Never show another scene's
+    # narrator line over original dialogue, including silent scenes between words.
+    script_passages = bool(relevant_words) and all(str(w.get("id", "")).startswith("script-scene:") for w in relevant_words)
+    if script_passages:
+        passage_breaks = [i for i in range(1, len(relevant_words))
+                          if str(relevant_words[i]["id"]).rsplit(":", 1)[0] != str(relevant_words[i-1]["id"]).rsplit(":", 1)[0]]
     if (
         include_captions
         and not relevant_words
@@ -771,7 +777,7 @@ def build_assemblyai_ass_subtitles(
 
     word_widths = [display_width(index, word) for index, word in enumerate(relevant_words)]
     chunk_spans: List[Tuple[int, int, float]] = []
-    for chunk_start, chunk_stop in _chunk_bounds(len(relevant_words), chunk_size, passage_breaks):
+    for chunk_start, chunk_stop in _chunk_bounds(len(relevant_words), chunk_size, passage_breaks, align_grid=script_passages):
         if wrap_lines:
             chunk_spans.append((chunk_start, chunk_stop, 1.0))
             continue

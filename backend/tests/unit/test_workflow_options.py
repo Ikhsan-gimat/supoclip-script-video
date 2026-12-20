@@ -56,6 +56,7 @@ def test_highlights_with_instructions_is_not_legacy():
     assert spec.workflow == "highlights"
     assert spec.options.instructions == "Skip the sponsor read"
     assert spec.legacy is False
+    assert spec.basic_highlight_controls is True
     assert spec.uses_performance_context is True
 
 
@@ -404,7 +405,7 @@ def test_fingerprint_hashes_the_canonical_fields():
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert spec.fingerprint() == hashlib.sha256(canonical.encode()).hexdigest()
     assert "calm" not in canonical
-    assert WORKFLOW_PLAN_VERSION == "wf-v1" and OUTLINE_VERSION == "outline-v2"
+    assert WORKFLOW_PLAN_VERSION == "wf-v2" and OUTLINE_VERSION == "outline-v2"
 
 
 # --- task rows ---------------------------------------------------------------------

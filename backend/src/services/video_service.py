@@ -812,6 +812,7 @@ class VideoService:
         performance_context: Optional[str] = None,
         clip_length: str = "auto",
         instructions: Optional[str] = None,
+        candidate_limit: Optional[int] = None,
     ) -> Any:
         """
         Analyze transcript with AI to find relevant segments.
@@ -826,6 +827,7 @@ class VideoService:
             performance_context=performance_context,
             clip_length=clip_length,
             include_reserve=True,
+            **({"candidate_limit": candidate_limit} if candidate_limit is not None else {}),
             **({"instructions": instructions} if instructions else {}),
         )
         logger.info(
@@ -985,6 +987,7 @@ class VideoService:
         max_clip_seconds: float = 60.0,
         include_broll: bool = False,
         broll_session: Optional[BRollSession] = None,
+        ai_montage: bool = False,
     ) -> Optional[Dict[str, Any]]:
         """Render a single clip in the thread pool and return clip_info dict, or None on failure.
 
@@ -1010,6 +1013,9 @@ class VideoService:
                 f"{unique_suffix}.mp4"
             )
             clip_path = output_dir / clip_filename
+            if segment.get('montage_mode') == 'funny':
+                cleanup_settings = {**(cleanup_settings or {}), 'cut_long_pauses': False,
+                                    'remove_filler_words': False, 'filtered_words': []}
             resolved = resolve_render_ranges(
                 video_path, segment, cleanup_settings, max_clip_seconds
             )
@@ -1034,14 +1040,14 @@ class VideoService:
                 start_seconds,
                 end_seconds,
                 clip_path,
-                add_subtitles,
+                add_subtitles and not ai_montage,
                 font_family,
                 font_size,
                 font_color,
                 caption_template,
                 output_format,
                 keep_ranges,
-                burned_hook_title(segment),
+                None if ai_montage else burned_hook_title(segment),
                 extend_to_sentence=False,
                 layout_report=render_report,
                 broll_overlays=broll_overlays,
@@ -1071,6 +1077,27 @@ class VideoService:
                 from ..clip_source_map import save_clip_caption_settings
                 save_clip_caption_settings(clip_path, {"position_y": render_report["caption_y"], "position_is_center": True})
             # Store what plays, after crossfades and the resolution cap.
+            if ai_montage:
+                from ..montage.service import montage_clip_or_keep_base
+                from .editor_service import initial_caption_style
+                from ..video_utils import load_cached_transcript_data, get_words_for_keep_ranges
+                from ..clip_editor import _ffprobe_size
+
+                transcript = load_cached_transcript_data(video_path)
+                words = get_words_for_keep_ranges(transcript, keep_ranges, output_offsets) if transcript else []
+                width, height = await run_in_thread(_ffprobe_size, clip_path)
+                style = initial_caption_style(
+                    {"caption_template": caption_template, "font_family": font_family,
+                     "font_size": font_size, "font_color": font_color},
+                    {"position_y": render_report.get("caption_y"), "position_is_center": True},
+                    add_subtitles, width, height,
+                )
+                clip_text = await montage_clip_or_keep_base(
+                    clip_path, words, style, burned_hook_title(segment),
+                    min(max_clip_seconds, float(segment.get('max_seconds') or max_clip_seconds)),
+                    clip_text,
+                    story_skill=segment.get("story_skill"), montage_mode=segment.get("montage_mode", "story"),
+                )
             cleaned_duration = await run_in_thread(
                 rendered_clip_duration, clip_path, keep_ranges, output_offsets
             )
@@ -1100,6 +1127,9 @@ class VideoService:
                 "group_output_starts": resolved.group_output_starts,
             }
         except Exception as e:
+            if ai_montage:
+                logger.exception("AI Montage failed for clip %s", clip_index + 1)
+                raise
             logger.error(f"Error creating clip {clip_index + 1}: {e}")
             return None
 
@@ -1150,11 +1180,11 @@ class VideoService:
         save_checkpoint: Callable[[Dict[str, Any]], Awaitable[None]],
         instructions: Optional[str] = None,
         max_clips: Optional[int] = None,
+        min_virality_score: int = 50,
     ) -> tuple[Any, List[Dict[str, Any]], int, bool]:
         """Pick standalone highlights: (analysis, ranked segments with reserve, clip limit, final plan).
 
-        ``instructions`` steers the analysis prompt; without them the
-        analysis is exactly the original highlights pipeline.
+        ``instructions`` steers the analysis prompt for this generation.
         """
         # Step 3: AI analysis
         if should_cancel and await should_cancel():
@@ -1206,12 +1236,26 @@ class VideoService:
             except Exception as exc:
                 logger.warning("Clip signal extraction failed: %s", exc)
                 clip_signals = None
+            stream_highlight_instructions = """Находи самые смешные, неожиданные и необычные моменты стрима: нелепые ситуации, яркие реакции, неожиданные повороты, смешные диалоги и эпичные провалы.
+
+Критерии отбора:
+- Длительность клипа: 15–45 секунд.
+- Сильный хук в первые 1–3 секунды.
+- Момент должен быть понятен без просмотра всего стрима.
+- Сохраняй контекст, развитие ситуации и кульминацию.
+- Избегай скучных, затянутых и повторяющихся фрагментов.
+- Приоритет — юмор, неожиданность и вирусный потенциал."""
+            selection_instructions = (
+                f"{stream_highlight_instructions}\n\nДополнительные пожелания автора:\n{instructions}"
+                if instructions else stream_highlight_instructions
+            )
             relevant_parts = await VideoService.analyze_transcript(
                 transcript,
                 clip_signals=clip_signals,
                 performance_context=performance_context,
                 clip_length=clip_length,
-                **({"instructions": instructions} if instructions else {}),
+                **({"candidate_limit": max_clips} if max_clips is not None else {}),
+                instructions=selection_instructions,
             )
 
         await save_checkpoint({"analysis": {
@@ -1294,13 +1338,32 @@ class VideoService:
             clip_limit = min(clip_limit, runtime_config.fast_mode_max_clips)
         if max_clips is not None:
             # The creator's count replaces the length-based default, up to the server's limit.
-            clip_limit = min(max_clips, max(clip_limit, runtime_config.max_clips))
+            clip_limit = min(max_clips, runtime_config.max_clips)
+        if min_virality_score > 0:
+            scored = [
+                item for item in segments_json
+                if int(item.get("virality_score") or 0) >= min_virality_score
+            ]
+            # If the model scores every candidate below the requested floor, keep
+            # only its strongest nonzero pick instead of returning a random fallback.
+            if scored:
+                segments_json = scored
+            elif segments_json:
+                best = max(segments_json, key=lambda item: int(item.get("virality_score") or 0))
+                if int(best.get("virality_score") or 0) > 0:
+                    segments_json = [best]
+                else:
+                    segments_json = []
+            logger.info(
+                "Applied highlight quality floor %d: %d candidate(s) remain",
+                min_virality_score, len(segments_json),
+            )
         # Retain a bounded reserve until picture checks finish, so a rejected
         # slate can be replaced by the next already-ranked candidate.
         if not prepared_segments:
             segments_json = segments_json[: min(24, max(1, clip_limit) * 2)]
 
-        if not segments_json:
+        if not segments_json and min_virality_score <= 0:
             logger.warning(
                 "AI analysis selected no segments; using fallback clip window"
             )
@@ -1564,12 +1627,19 @@ class VideoService:
             await run_in_thread(persist_cache_sidecar, video_path)
 
             workflow = workflow_spec.workflow if workflow_spec is not None else "highlights"
+            story_mode = bool(workflow_spec and workflow == 'highlights' and workflow_spec.options.ai_montage)
             workflow_result: Optional[WorkflowResult] = None
-            workflow_final = checkpoint.get("workflow_final") if workflow != "highlights" else None
+            workflow_final = checkpoint.get("workflow_final") if workflow != "highlights" or story_mode else None
             final_plan = False
-            if workflow == "highlights":
+            if workflow == "highlights" and not story_mode:
                 instructions = workflow_spec.options.instructions if workflow_spec is not None else ""
                 requested_clips = workflow_spec.setting("max_clips") if workflow_spec is not None else None
+                requested_clips = (
+                    int(requested_clips)
+                    if requested_clips is not None and str(requested_clips) != "auto"
+                    else None
+                )
+                minimum_score = int(workflow_spec.setting("min_virality_score") or 0) if workflow_spec else 50
                 relevant_parts, segments_json, clip_limit, final_plan = await VideoService._select_highlight_segments(
                     video_path=video_path,
                     transcript=transcript,
@@ -1585,6 +1655,7 @@ class VideoService:
                     save_checkpoint=save_checkpoint,
                     **({"instructions": instructions} if instructions else {}),
                     **({"max_clips": requested_clips} if requested_clips is not None else {}),
+                    min_virality_score=minimum_score,
                 )
             else:
                 if should_cancel and await should_cancel():
@@ -1628,6 +1699,8 @@ class VideoService:
                         if not (segment.get("workflow_meta") or {}).get("reserve")
                     )
                 relevant_parts = None
+                if story_mode:
+                    final_plan = True
 
             if workflow == "highlights" and not final_plan:
                 await save_checkpoint({"candidates": segments_json})
@@ -1712,6 +1785,10 @@ class VideoService:
                 if not final_plan:
                     segments_json = segments_json[:max(1, clip_limit)]
                 if not segments_json:
+                    if workflow == "highlights" and not final_plan:
+                        raise ValueError(
+                            "No highlight met the selected quality threshold. Lower the minimum quality score in Advanced settings."
+                        )
                     raise ValueError("No usable footage remains after excluding interruption notices.")
             elif final_plan:
                 pass
@@ -1731,7 +1808,7 @@ class VideoService:
                 ]
                 _sync_plan_ranges(workflow_plan, segments_json)
 
-            if workflow != "highlights":
+            if workflow != "highlights" or story_mode:
                 restored_plan = workflow_final is not None
                 if workflow_final is None:
                     for segment in segments_json:

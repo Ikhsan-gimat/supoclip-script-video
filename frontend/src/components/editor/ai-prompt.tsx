@@ -112,8 +112,7 @@ export function AIPrompt({ endpoint, basis, initialUsage, doc, playhead, update,
     [update],
   );
 
-  const send = async () => {
-    const instruction = text.trim();
+  const send = async (instruction = text.trim()) => {
     if (!instruction || active.current || usage?.allowed === false) return;
     const controller = new AbortController();
     active.current = controller;
@@ -205,6 +204,10 @@ export function AIPrompt({ endpoint, basis, initialUsage, doc, playhead, update,
         {!text && !running && (
           <Kbd className="max-sm:hidden">⌘J</Kbd>
         )}
+        <Button type="button" size="sm" variant="outline" disabled={running || usage?.allowed === false}
+          onClick={() => void send(text.trim() || "Re-edit this clip for a concise short. Keep the setup, payoff, complete sentences and the original language.")}>
+          Re-edit
+        </Button>
         <Button type="submit" size="sm" className="h-8 rounded-lg px-3" disabled={!text.trim() || running || usage?.allowed === false}>
           {running && <Loader2 className="animate-spin" />}
           {t("ai.send")}

@@ -149,9 +149,7 @@ async def test_series_uses_derived_plan_and_outline_keys():
     plan_key = hashlib.sha256(
         f"{source_key}|wf:{spec.fingerprint()}|llm:{config.llm}|{config.rerank_llm}|cleanup:{lengths}".encode()
     ).hexdigest()
-    outline_key = hashlib.sha256(
-        f"{source_key}|outline-v2|{config.llm}|{config.rerank_llm}".encode()
-    ).hexdigest()
+    outline_key = TaskService._build_outline_cache_key(source_key, config)
     assert [call.args[1] for call in service.cache_repo.get_cache.await_args_list] == [source_key, plan_key]
     kwargs = service.video_service.process_video_complete.await_args.kwargs
     assert kwargs["workflow_spec"] == spec

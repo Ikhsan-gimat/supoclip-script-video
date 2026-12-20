@@ -270,7 +270,12 @@
       "body": "Kami butuh penanda waktu untuk memotong dengan presisi. Unggah filenya saja.",
       "cta": "Kembali ke beranda"
     },
-    "highlightsInstead": "Buat highlight saja"
+    "highlightsInstead": "Buat highlight saja",
+    "no_funny_moments": {
+      "title": "Tidak ditemukan momen lucu yang lengkap",
+      "body": "Coba bagian lain atau buat sorotan biasa.",
+      "cta": "Buat highlight saja"
+    }
   },
   "clipLoadFailed": "Clip ini tidak bisa dimuat.",
   "retryPlayback": "Coba putar lagi",
@@ -283,5 +288,7 @@
       "bumps": "Ada beberapa rintangan di perjalanan. Sedang kami atasi—butuh sedikit waktu lagi.",
       "slower": "Prosesnya sedikit lebih lambat dari biasanya. Kami masih mengerjakannya."
     }
-  }
+  },
+  "failedBodyEmpty": "Pemrosesan gagal. Coba pembuatan lagi.",
+  "failedBodyOverloaded": "Claude sedang kelebihan beban (HTTP 529). Coba lagi nanti; unggahan dan klip yang sudah selesai tetap tersimpan."
 }

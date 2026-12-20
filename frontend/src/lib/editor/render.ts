@@ -184,7 +184,24 @@ export function drawEditorFrame(
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.filter = `brightness(${fx.brightness}%) contrast(${fx.contrast}%) saturate(${fx.saturation}%) blur(${(fx.blur * width) / 1080}px) hue-rotate(${fx.hue}deg)`;
-  draw(frameRect(doc.framing, sourceWidth, sourceHeight, width, height));
+  const { panels, cameraBox, gameBox } = doc.framing;
+  if (panels && panels !== "off" && doc.framing.aspect === "vertical" && doc.framing.fit !== "auto" && (cameraBox || panels === "game")) {
+    const paint = (box: NonNullable<typeof cameraBox>, top: number, h: number) => {
+      const scale = Math.min(width/(box.w*sourceWidth), h/(box.h*sourceHeight));
+      const w = sourceWidth*scale, sh = sourceHeight*scale;
+      const left = (width-box.w*w)/2, y = top+(h-box.h*sh)/2;
+      ctx.save(); ctx.beginPath(); ctx.rect(left,y,box.w*w,box.h*sh); ctx.clip();
+      draw({ x:left-box.x*w,y:y-box.y*sh,width:w,height:sh }); ctx.restore();
+    };
+    const game = gameBox ?? {x:0,y:0,w:1,h:1};
+    if (panels === "game") paint(game,0,height);
+    else if (cameraBox && panels === "camera") paint(cameraBox,0,height);
+    else if (cameraBox) {
+      const h = height/(panels === "half" ? 2 : 3);
+      paint(cameraBox,panels === "bottom" ? height-h : 0,h);
+      paint(game,panels === "bottom" ? 0 : h,height-h);
+    }
+  } else draw(frameRect(doc.framing, sourceWidth, sourceHeight, width, height));
   ctx.restore();
   if (broll && broll.alpha > 0 && broll.width > 0 && broll.height > 0) {
     // Fill the frame (cover), centred, as the export's scale+crop does.

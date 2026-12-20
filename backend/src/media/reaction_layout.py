@@ -6,6 +6,11 @@ it. Otherwise leave the existing podcast, call, and content layouts in charge.
 """
 
 from pathlib import Path
+import os
+import logging
+from contextvars import ContextVar
+
+webcam_top_override = ContextVar("webcam_top_override", default=None)
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import cv2
@@ -30,7 +35,7 @@ def _crop_inside(w: int, h: int, x: int, y: int, width: int, height: int) -> boo
     return w >= 2 and h >= 2 and x >= 0 and y >= 0 and x + w <= width and y + h <= height
 
 
-def find_reactor_face(width: int, height: int, samples: Sequence[FaceFrame]) -> Optional[Box]:
+def find_reactor_face(width: int, height: int, samples: Sequence[FaceFrame], *, gameplay=False) -> Optional[Box]:
     """Find a small, stationary upper-corner face, supported across the clip."""
     if len(samples) < 8:
         return None
@@ -46,7 +51,7 @@ def find_reactor_face(width: int, height: int, samples: Sequence[FaceFrame]) -> 
                 continue
             found.append(corner[0])
             other_count += any(f not in corner and f[1] + f[3] / 2 > height * .3 for f in faces)
-        if len(found) < len(samples) * .75 or other_count < len(samples) * .3:
+        if len(found) < len(samples) * .75 or (not gameplay and other_count < len(samples) * .3):
             continue
         boxes = np.asarray(found)
         centres = boxes[:, :2] + boxes[:, 2:] / 2
@@ -88,7 +93,7 @@ def _source_pair(faces: Sequence[Box], width: int) -> Optional[List[Box]]:
 
 
 def measure_reaction_inset(
-    path: Path, width: int, height: int, duration: float, face: Box,
+    path: Path, width: int, height: int, duration: float, face: Box, *, flipped=False,
 ) -> Optional[Box]:
     """Locate the two inner edges of a top-corner camera rectangle.
 
@@ -103,7 +108,7 @@ def measure_reaction_inset(
             cap.set(cv2.CAP_PROP_POS_MSEC, float(t) * 1000)
             ok, frame = cap.read()
             if ok and frame.shape[:2] == (height, width):
-                frames.append(frame.astype(np.float32))
+                frames.append((frame[::-1] if flipped else frame).astype(np.float32))
     finally:
         cap.release()
     if len(frames) < 4:
@@ -275,6 +280,39 @@ def choose_reaction_layout(
     path: Path, width: int, height: int, duration: float, samples: Sequence[FaceFrame],
     scene_cuts: Sequence[float] = (),
 ) -> Optional[Dict[str, Any]]:
+    enabled = webcam_top_override.get()
+    if enabled is None:
+        enabled = os.getenv('GAMEPLAY_WEBCAM_LAYOUT', '').lower() in ('1', 'true')
+    if enabled and width > height:
+        inset = _side_panel(path, width, height, duration)
+        for flipped in (False, True):
+            if inset is not None:
+                break
+            oriented = [(t, [(x, height-y-h, w, h) for x,y,w,h in faces])
+                        for t, faces in samples] if flipped else samples
+            anchor = find_reactor_face(width, height, oriented, gameplay=True)
+            if anchor is None:
+                continue
+            inset = measure_reaction_inset(path, width, height, duration, anchor, flipped=flipped)
+            if inset is None:
+                continue
+            if flipped:
+                inset = (inset[0], height-inset[3], inset[2], inset[3])
+            break
+        if inset is None:
+            logging.getLogger(__name__).info("Gameplay webcam layout skipped: no verified face and stable inset boundary")
+        if inset is not None:
+            x, y, w, h = map(int, inset)
+            game_x = w if x == 0 else 0
+            graph = (
+                f'[0:v]split=2[c][g];[c]crop={w}:{h}:{x}:{y},'
+                'scale=1080:640:force_original_aspect_ratio=increase,crop=1080:640,setsar=1[top];'
+                f'[g]crop={width-w}:{height}:{game_x}:0,'
+                'scale=1080:1280:force_original_aspect_ratio=decrease,pad=1080:1280:(ow-iw)/2:(oh-ih)/2,setsar=1[bottom];'
+                '[top][bottom]vstack=inputs=2[vout]'
+            )
+            return {'kind':'reaction', 'video_filter':graph, 'caption_y':.72,
+                    'inset':(x,y,w,h), 'source_runs':[(0,duration,'gameplay',[])]}
     face = find_reactor_face(width, height, samples)
     if face is None:
         return None
@@ -282,3 +320,53 @@ def choose_reaction_layout(
     if inset is None:
         return None
     return build_reaction_layout(width, height, duration, face, inset, samples, scene_cuts)
+
+
+def _side_panel(path, width, height, duration):
+    """Locate a persistent three-sided inset along either side, including mid-height."""
+    cap = cv2.VideoCapture(str(path))
+    votes = {}
+    sample_frames = []
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    profile = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_profileface.xml')
+    try:
+        for t in np.linspace(.1, max(.1, duration-.2), 8):
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+            ok, frame = cap.read()
+            if not ok:
+                continue
+            gray = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (640, round(640*height/width)))
+            sample_frames.append(gray)
+            for right in (False, True):
+                g = gray[:, ::-1] if right else gray
+                delta = np.abs(np.diff(g.astype(float), axis=0))
+                edges = delta[:, :80].mean(axis=1)
+                rows = sorted(np.argsort(edges)[-12:] + 1)
+                for i, top in enumerate(rows):
+                    for bottom in rows[i+1:]:
+                        h = bottom-top
+                        if not .13*g.shape[0] < h < .48*g.shape[0]:
+                            continue
+                        vertical = np.abs(np.diff(g[top:bottom].astype(float),axis=1)).mean(axis=0)
+                        w = _edge_peak(vertical, max(80,int(h*1.15)), min(260,int(h*2.1)))
+                        if w is None or min(delta[top-1,:w].mean(),delta[bottom-1,:w].mean()) < 12:
+                            continue
+                        # Border coordinates can shift one pixel after rescaling.
+                        region = (right,round(w/3),round(top/3),round(bottom/3))
+                        votes.setdefault(region, set()).add(float(t))
+                        if len(votes[region]) >= 4:
+                            if not any(_panel_has_face(old[:, ::-1] if right else old,
+                                                       top,bottom,w,detector,profile)
+                                       for old in sample_frames):
+                                continue
+                            scale = width/640
+                            return ((640-w if right else 0)*scale,top*scale,w*scale,h*scale)
+    finally:
+        cap.release()
+    return None
+
+
+def _panel_has_face(gray, top, bottom, width, detector, profile):
+    tile = cv2.resize(gray[top:bottom,:width], None, fx=2, fy=2)
+    return any(not classifier.empty() and len(classifier.detectMultiScale(view,1.08,3))
+               for classifier, view in ((detector,tile),(profile,tile),(profile,cv2.flip(tile,1))))

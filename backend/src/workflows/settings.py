@@ -40,6 +40,9 @@ class Setting:
     def valid(self, value: Any) -> bool:
         if self.kind == "bool":
             return isinstance(value, bool)
+        # Accept legacy integer clip caps from older clients and stored tasks.
+        if self.key == "max_clips" and isinstance(value, int) and not isinstance(value, bool):
+            return 1 <= value <= 15
         if self.kind == "enum":
             return isinstance(value, str) and value in self.choices
         return (
@@ -55,7 +58,10 @@ _JUNCTIONS = Setting("junction_style", "enum", "auto", choices=("auto", "soft", 
 _SHARED = (_HOOK_TITLE, _JUNCTIONS)
 
 SETTINGS: dict[str, tuple[Setting, ...]] = {
-    "highlights": (Setting("max_clips", "int", None, minimum=1, maximum=10),),
+    "highlights": (
+        Setting("max_clips", "enum", "auto", choices=("auto", "1", "3", "5")),
+        Setting("min_virality_score", "int", 50, minimum=0, maximum=100),
+    ),
     "series": (
         Setting("cold_open", "bool", False),
         Setting("part_labels", "bool", True),
@@ -64,7 +70,7 @@ SETTINGS: dict[str, tuple[Setting, ...]] = {
         *_SHARED,
     ),
     "topic": (
-        Setting("max_clips", "int", None, minimum=1, maximum=15),
+        Setting("max_clips", "enum", "auto", choices=("auto", "1", "3", "5")),
         Setting("match", "enum", "broad", choices=("broad", "strict")),
         *_SHARED,
     ),

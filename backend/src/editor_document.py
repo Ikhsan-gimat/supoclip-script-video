@@ -74,7 +74,23 @@ class CaptionStyle(Model):
     template: str = Field(default="default", min_length=1, max_length=50)
 
 
+class PanelBox(Model):
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    w: float = Field(ge=.02, le=1)
+    h: float = Field(ge=.02, le=1)
+
+    @model_validator(mode="after")
+    def inside(self):
+        if self.x+self.w > 1.000001 or self.y+self.h > 1.000001:
+            raise ValueError("Panel selection exceeds source frame")
+        return self
+
+
 class Framing(Model):
+    panels: Literal["off","top","half","bottom","game","camera"] = "off"
+    cameraBox: PanelBox | None = None
+    gameBox: PanelBox | None = None
     aspect: Literal["vertical", "square", "original"] = "vertical"
     fit: Literal["contain", "cover", "auto"] = "cover"
     zoom: float = Field(default=1, ge=1, le=3)
@@ -501,6 +517,23 @@ def render_document(
     )
     audio = bool(probe.stdout.strip())
     filters, joins = [], []
+    if framing.panels != "off" and framing.aspect == "vertical" and framing.fit != "auto":
+        whole = PanelBox(x=0,y=0,w=1,h=1)
+        game = framing.gameBox or whole
+        cam = framing.cameraBox
+        def panel(box, ph):
+            cw = max(2, int(sw*box.w)//2*2)
+            ch = max(2, int(sh*box.h)//2*2)
+            return (f"crop={cw}:{ch}:{int(sw*box.x)//2*2}:{int(sh*box.y)//2*2},"
+                    f"scale={width}:{ph}:force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{ph}:(ow-iw)/2:(oh-ih)/2,setsar=1")
+        if framing.panels == "game" or (cam and framing.panels == "camera"):
+            geometry = panel(game if framing.panels == "game" else cam, height)
+        elif cam:
+            ph = height//2 if framing.panels == "half" else height//3
+            order = "[game][cam]" if framing.panels == "bottom" else "[cam][game]"
+            geometry = (f"split[cs][gs];[cs]{panel(cam,ph)}[cam];"
+                        f"[gs]{panel(game,height-ph)}[game];{order}vstack=inputs=2")
     for index, segment in enumerate(document.segments):
         filters.append(
             f"[0:v]trim=start={segment.start}:end={segment.end},setpts=PTS-STARTPTS[v{index}]"

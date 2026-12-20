@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import time
 from collections import OrderedDict
@@ -51,12 +52,13 @@ def model_name(*, structural: bool) -> str:
     return cfg.llm
 
 
-def build_agent(output_type: type[T], system_prompt: str, *, structural: bool) -> Agent:
+def build_agent(output_type: type[T], system_prompt: str, *, structural: bool, output_retries: int = 2) -> Agent:
     """An agent for one planner pass, cached by schema, prompt, model and keys."""
     cfg = get_config()
     name = model_name(structural=structural)
     signature = (
         output_type.__name__,
+        output_retries,
         hashlib.sha256(system_prompt.encode("utf-8")).hexdigest(),
         name,
         cfg.openai_api_key,
@@ -80,7 +82,7 @@ def build_agent(output_type: type[T], system_prompt: str, *, structural: bool) -
         model=ai._build_transcript_model(cfg, name),
         output_type=NativeOutput(output_type, strict=True) if native else output_type,
         system_prompt=system_prompt,
-        retries={"output": 2},
+        retries={"output": output_retries},
         # An explicit request timeout: the SDK refuses a non-streaming request
         # this large without one. The shared runner bounds the wall clock anyway.
         model_settings={"max_tokens": MAX_OUTPUT_TOKENS, "timeout": CALL_TIMEOUT_SECONDS} if native else None,
@@ -247,8 +249,44 @@ async def run_retrying(
         try:
             return await call()
         except Exception as error:
-            if is_cancellation(error) or attempt == attempts:
+            if (is_cancellation(error) or attempt == attempts
+                    or (isinstance(error, RuntimeError)
+                        and str(error).startswith("The AI analysis service is temporarily unavailable"))):
                 raise
             # Never the error text: provider bodies may contain transcript data.
             logger.warning("Workflow %s failed (%s); retrying once", label, type(error).__name__)
     raise AssertionError("unreachable")
+
+
+async def run_cached_plan(output_type, system_prompt, prompt, *, cache, stats, stage,
+                          timeout=CALL_TIMEOUT_SECONDS):
+    """Reuse completed decisions, including negative ones; never pay for a repair.
+
+    The shared cache survives workers and retries. Include every model input and
+    schema in the key so changed instructions or timings get a fresh decision.
+    Cache errors deliberately stop planning instead of silently buying it again.
+    """
+    from .errors import WorkflowError
+
+    signature = json.dumps([model_name(structural=True), system_prompt, prompt,
+                            output_type.model_json_schema()], sort_keys=True)
+    key = "montage-decision:v1:" + hashlib.sha256(signature.encode()).hexdigest()
+    try:
+        raw = await cache.load(key)
+        if raw:
+            result = output_type.model_validate_json(raw)
+            stats.fallbacks.append(stage + "_cache_hit")
+            return result
+    except Exception as error:
+        if is_cancellation(error):
+            raise
+        raise WorkflowError("plan_failed", "Saved analysis is unavailable. Try again later.") from error
+    agent = build_agent(output_type, system_prompt, structural=True, output_retries=0)
+    result = (await run(agent, prompt, timeout=timeout, stats=stats, stage=stage)).output
+    try:
+        await cache.store(key, result.model_dump_json())
+    except Exception as error:
+        if is_cancellation(error):
+            raise
+        raise WorkflowError("plan_failed", "Could not save the analysis. Try again later.") from error
+    return result

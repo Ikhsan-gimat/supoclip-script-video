@@ -25,6 +25,15 @@ def test_reaction_anchor_survives_source_cuts_and_three_faces():
     assert reaction_layout.find_reactor_face(640, 360, frames) == REACTOR
 
 
+def test_opt_in_bottom_webcam_without_game_faces(monkeypatch, tmp_path):
+    monkeypatch.setenv('GAMEPLAY_WEBCAM_LAYOUT', 'true')
+    frames = samples([(536., 293., 32., 42.)])
+    with patch.object(reaction_layout, 'measure_reaction_inset', return_value=INSET):
+        plan = reaction_layout.choose_reaction_layout(tmp_path/'game.mp4', 640, 360, 6, frames)
+    assert plan['inset'] == (480, 240, 160, 120)
+    assert 'crop=160:120:480:240' in plan['video_filter']
+
+
 def test_regular_podcast_and_moving_corner_face_are_not_reaction_insets():
     assert reaction_layout.find_reactor_face(640, 360, samples([MAIN, (420., 140., 90., 100.)])) is None
     frames = [(i / 3, [(490. + i * 5, 25., 32., 42.), MAIN]) for i in range(18)]

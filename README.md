@@ -1,10 +1,18 @@
+# SupoClip · editing experiments
+
+Independent fork of [FujiwaraChoki/SupoClip](https://github.com/FujiwaraChoki/supoclip).
+Start with [branch changes, setup and verification](docs/fork-notes.md) for
+Script-to-Video and AI Montage. The upstream project guide follows below.
+
+---
+
 <p align="center">
   <a href="https://www.supoclip.com">
     <img src="assets/banner.jpg" alt="SupoClip dashboard with video input, caption controls, and recent clips" width="100%" />
   </a>
 </p>
 
-<h3 align="center">Fuck OpusClip.</h3>
+<h3 align="center">SupoClip</h3>
 
 <p align="center">
   ... because good video clips shouldn't come with ugly watermarks or platform lock-in.

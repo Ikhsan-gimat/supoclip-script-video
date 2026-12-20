@@ -53,9 +53,8 @@ CANDIDATE_DEDUPE_OVERLAP_RATIO = 0.5
 # How far a model timestamp may sit from a transcript line boundary and still be
 # snapped onto it instead of the whole clip being dropped.
 SEGMENT_SNAP_TOLERANCE_SECONDS = 8
-# Final clip count scales with source length: one clip per five minutes,
-# never fewer than the single-pass prompt's old maximum and never more than 20.
-MIN_FINAL_CLIPS = 5
+# Auto clip count scales with source length: about one clip per five minutes,
+# with no forced minimum and never more than 20.
 MAX_FINAL_CLIPS = 20
 SECONDS_PER_FINAL_CLIP = 5 * 60
 TRANSIENT_MODEL_STATUS_CODES = {408, 429, 500, 502, 503, 504, 529}
@@ -549,6 +548,26 @@ def _build_transcript_model(
             },
         )
     if provider != "ollama":
+        if provider == "openai" and runtime_config.openai_base_url:
+            from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+            from .claude_meter import reserve, settle
+            from pydantic_ai.models.openai import OpenAIChatModel
+            from pydantic_ai.providers.openai import OpenAIProvider
+
+            return OpenAIChatModel(
+                provider_model_name or "",
+                provider=OpenAIProvider(
+                    openai_client=AsyncOpenAI(
+                        base_url=runtime_config.openai_base_url,
+                        http_client=DefaultAsyncHttpxClient(event_hooks={'request': [reserve], 'response': [settle]}),
+                        api_key=runtime_config.openai_api_key,
+                        timeout=TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS,
+                        # The application already retries transient API errors.
+                        max_retries=0,
+                    ),
+                ),
+                settings={"max_tokens": 8192, "timeout": TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS, "openai_reasoning_effort": "low"},
+            )
         return model_name
 
     if not provider_model_name:
@@ -1115,21 +1134,45 @@ def _repair_segment_bounds(
     return repaired_start, repaired_end
 
 
-def _is_transient_model_error(error: Exception) -> bool:
-    """Recognize provider overload and transport failures, including SDK wrappers."""
+class TransientAnalysisError(RuntimeError):
+    """Sanitized provider failure that callers can safely classify."""
+
+
+def _transient_cause(error: Exception) -> BaseException | None:
+    """Find the safe-to-classify cause behind provider SDK wrappers."""
     current: BaseException | None = error
     seen: set[int] = set()
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         if isinstance(current, ModelHTTPError):
-            return current.status_code in TRANSIENT_MODEL_STATUS_CODES
-        if isinstance(
-            current,
-            (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError, TimeoutError),
-        ):
-            return True
+            return current if current.status_code in TRANSIENT_MODEL_STATUS_CODES else None
+        if isinstance(current, (TransientAnalysisError, httpx.TimeoutException, httpx.NetworkError,
+                                httpx.RemoteProtocolError, TimeoutError)):
+            return current
         current = current.__cause__
-    return False
+    return None
+
+
+def _is_transient_model_error(error: Exception) -> bool:
+    return _transient_cause(error) is not None
+
+
+async def _bounded_model_call(agent, prompt, seconds, model=None):
+    """Bound provider calls even when a transport suppresses cancellation."""
+    call = agent.run(prompt, model=model) if model is not None else agent.run(prompt)
+    task = asyncio.create_task(call)
+    try:
+        done, _ = await asyncio.wait({task}, timeout=seconds)
+        if not done:
+            raise TimeoutError()
+        return task.result()
+    finally:
+        if not task.done():
+            task.cancel()
+            # Do not wait indefinitely for a provider's cancellation handshake.
+            task.add_done_callback(lambda result: result.exception() if not result.cancelled() else None)
+            # Let cooperative transports close without waiting on resistant ones.
+            await asyncio.sleep(0)
 
 
 async def _run_transcript_analysis(
@@ -1147,34 +1190,52 @@ async def _run_transcript_analysis(
         timeout_seconds = TRANSCRIPT_ANALYSIS_TIMEOUT_SECONDS
     try:
         async with asyncio.timeout(timeout_seconds):
+            cfg = get_config()
+            hybrid = (cfg.llm.startswith("openai:claude-haiku")
+                      and cfg.rerank_llm.startswith("openai:claude-sonnet")
+                      and getattr(getattr(agent, "model", None), "model_name", None)
+                      == cfg.rerank_llm.split(":", 1)[1])
+            fallback = None
             for attempt in range(1, TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS + 1):
                 try:
-                    result = await agent.run(prompt)
+                    result = await _bounded_model_call(
+                        agent, prompt,
+                        timeout_seconds * .48 if hybrid and fallback is None else timeout_seconds,
+                        model=fallback,
+                    )
                     if hasattr(result, "response"):
                         logger.info("AI analysis completed using model %s", result.response.model_name)
                     return result
                 except Exception as error:
-                    if not _is_transient_model_error(error):
+                    cause = _transient_cause(error)
+                    if cause is None:
                         raise
                     if attempt == TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS:
                         logger.error(
                             "AI analysis unavailable after %s attempts (%s, HTTP status %s)",
                             attempt,
-                            type(error).__name__,
-                            getattr(error, "status_code", None),
+                            type(cause).__name__,
+                            getattr(cause, "status_code", None),
                         )
-                        raise RuntimeError(
+                        raise TransientAnalysisError(
                             "The AI analysis service is temporarily unavailable after "
                             "several attempts. Please try again shortly."
                         ) from None
+
+                    if hybrid and fallback is None and (
+                        getattr(cause, "status_code", None) in (503, 529)
+                        or isinstance(cause, (TimeoutError, httpx.TimeoutException))
+                    ):
+                        fallback = _build_transcript_model(cfg, cfg.llm)
+                        logger.warning("Sonnet unavailable; retrying with %s", cfg.llm)
 
                     delay = 5 * 2 ** (attempt - 1) + random.uniform(0, 1)
                     # Do not log provider bodies: they may contain transcript data.
                     logger.warning(
                         "Temporary AI analysis failure (%s, HTTP status %s); "
                         "retrying attempt %s/%s in %.1fs",
-                        type(error).__name__,
-                        getattr(error, "status_code", None),
+                        type(cause).__name__,
+                        getattr(cause, "status_code", None),
                         attempt + 1,
                         TRANSCRIPT_ANALYSIS_MAX_ATTEMPTS,
                         delay,
@@ -1182,7 +1243,7 @@ async def _run_transcript_analysis(
                     await asyncio.sleep(delay)
     except TimeoutError:
         logger.error("AI analysis exceeded the %ss time budget", timeout_seconds)
-        raise RuntimeError(
+        raise TransientAnalysisError(
             "The AI analysis service took too long to respond. Please try again shortly."
         ) from None
 
@@ -1324,10 +1385,7 @@ def max_final_clips_for_duration(
     """Scale the clip budget with source length (about one clip per 5 minutes),
     never above ``max_clips`` (the configured MAX_CLIPS)."""
     ceiling = max(1, min(MAX_FINAL_CLIPS, max_clips))
-    return max(
-        min(MIN_FINAL_CLIPS, ceiling),
-        min(ceiling, math.ceil(max(0.0, source_seconds) / SECONDS_PER_FINAL_CLIP)),
-    )
+    return max(1, min(ceiling, math.ceil(max(0.0, source_seconds) / SECONDS_PER_FINAL_CLIP)))
 
 
 def _rescale_virality(virality: ViralityAnalysis, new_total: int) -> None:
@@ -1679,6 +1737,7 @@ async def get_most_relevant_parts_by_transcript(
     include_reserve: bool = False,
     *,
     instructions: str | None = None,
+    candidate_limit: int | None = None,
 ) -> TranscriptAnalysis:
     """Get the most relevant parts of a transcript with virality scoring.
 
@@ -1737,7 +1796,11 @@ async def get_most_relevant_parts_by_transcript(
         source_seconds = max(
             (line["end_seconds"] for line in transcript_lines), default=0
         )
-        limit = max_final_clips_for_duration(source_seconds, get_config().max_clips)
+        limit = (
+            max(1, min(MAX_FINAL_CLIPS, candidate_limit))
+            if candidate_limit is not None
+            else max_final_clips_for_duration(source_seconds, get_config().max_clips)
+        )
         # Retain already-ranked alternatives until picture suitability checks
         # finish. No extra model call is needed when a slate is rejected.
         validated_segments = candidates[: min(24, limit * 2) if include_reserve else limit]

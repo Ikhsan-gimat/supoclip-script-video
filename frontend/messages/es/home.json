@@ -1,4 +1,5 @@
 {
+  "webcamTop": "Cámara sobre el juego",
   "greeting": {
     "upLate": "Trasnochando",
     "goodMorning": "Buenos días",
@@ -297,7 +298,7 @@
       },
       "max_clips": {
         "label": "Número de clips",
-        "hint": "La cantidad máxima de clips."
+        "hint": "Elige un máximo. En automático se selecciona aproximadamente un clip destacado cada cinco minutos."
       },
       "match": {
         "label": "Coincidencia del tema",
@@ -322,6 +323,10 @@
       "ending": {
         "label": "Última frase",
         "hint": "Con qué termina el tráiler."
+      },
+      "min_virality_score": {
+        "label": "Puntuación mínima de calidad",
+        "hint": "Prioriza clips con esta puntuación o superior. Si ninguno la alcanza, conserva solo el mejor momento utilizable."
       }
     },
     "choices": {
@@ -337,7 +342,17 @@
       "broad": "Permitir una coincidencia cercana",
       "strict": "Solo el tema exacto",
       "relaxed": "Permitidos",
-      "question": "Una pregunta"
+      "question": "Una pregunta",
+      "1": "1 clip",
+      "3": "3 clips",
+      "5": "5 clips"
     }
+  },
+  "montageMode": {
+    "label": "Modo",
+    "story": "Historia",
+    "funny": "Momentos divertidos",
+    "storyHint": "Una historia completa con varios fragmentos del vídeo.",
+    "funnyHint": "Hasta 3 clips con contexto, remate y reacción. Normalmente 15–45 segundos."
   }
 }

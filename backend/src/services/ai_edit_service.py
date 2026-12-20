@@ -560,7 +560,16 @@ class AIEditError(Exception):
 
 def ai_editing_configured() -> bool:
     model = os.getenv("AI_EDIT_MODEL", AI_EDIT_MODEL).strip() or AI_EDIT_MODEL
-    return bool(model.removeprefix("ollama:")) if model.startswith("ollama:") else bool(get_config().anthropic_api_key)
+    if model.startswith("ollama:"):
+        return bool(model.removeprefix("ollama:"))
+    cfg = get_config()
+    return bool(cfg.anthropic_api_key or _editor_gateway(cfg, model))
+
+
+def _editor_gateway(cfg, model):
+    return (model.startswith("claude-") and getattr(cfg, "openai_base_url", None)
+            and getattr(cfg, "openai_api_key", None)
+            and getattr(cfg, "rerank_llm", "") == f"openai:{model}")
 
 
 async def _plan_edit_ollama(context: str, model: str) -> EditPlan:
@@ -616,6 +625,13 @@ async def plan_edit(context: str) -> EditPlan:
     import anthropic
 
     config = get_config()
+    if _editor_gateway(config, model):
+        from pydantic_ai import Agent
+        from .. import ai
+        agent = Agent(model=ai._build_transcript_model(config, f"openai:{model}"),
+                      output_type=EditPlan, system_prompt=SYSTEM_PROMPT, retries=1)
+        result = await ai._run_transcript_analysis(agent, context, AI_EDIT_TIMEOUT_SECONDS)
+        return result.output
     if not config.anthropic_api_key:
         raise AIEditError("AI editing isn't set up on this server.")
     client = anthropic.AsyncAnthropic(

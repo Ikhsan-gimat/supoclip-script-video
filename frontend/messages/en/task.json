@@ -270,7 +270,12 @@
       "body": "We need timings to cut precisely. Upload the file instead.",
       "cta": "Back to home"
     },
-    "highlightsInstead": "Make highlights instead"
+    "highlightsInstead": "Make highlights instead",
+    "no_funny_moments": {
+      "title": "No complete funny moments found",
+      "body": "Try another passage or generate ordinary highlights.",
+      "cta": "Make highlights instead"
+    }
   },
   "clipLoadFailed": "Couldn't load this clip.",
   "retryPlayback": "Retry playback",
@@ -283,5 +288,7 @@
       "bumps": "A few bumps along the way. We're working through them—just a little more time.",
       "slower": "Things are moving a bit slower than usual. We're still on it."
     }
-  }
+  },
+  "failedBodyEmpty": "Processing failed. Retry generation to try again.",
+  "failedBodyOverloaded": "Claude is temporarily overloaded (HTTP 529). Retry this generation later; your upload and completed clips are saved."
 }

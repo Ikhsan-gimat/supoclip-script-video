@@ -95,6 +95,18 @@ async def test_wrapped_transport_failure_recovers(retry_sleep):
     assert agent.run.await_count == 2
 
 
+async def test_wrapped_sonnet_timeout_switches_to_haiku(monkeypatch, retry_sleep):
+    cfg = SimpleNamespace(llm="openai:claude-haiku-test", rerank_llm="openai:claude-sonnet-test")
+    monkeypatch.setattr(ai, "get_config", lambda: cfg)
+    monkeypatch.setattr(ai, "_build_transcript_model", lambda config, name: name)
+    error = ModelAPIError("claude-sonnet-test", "Request failed")
+    error.__cause__ = httpx.ReadTimeout("Read timed out")
+    agent = SimpleNamespace(model=SimpleNamespace(model_name="claude-sonnet-test"),
+                            run=AsyncMock(side_effect=[error, "result"]))
+    assert await ai._run_transcript_analysis(agent, "prompt") == "result"
+    agent.run.assert_awaited_with("prompt", model=cfg.llm)
+
+
 async def test_cancellation_during_request_passes_through(retry_sleep):
     agent = SimpleNamespace(run=AsyncMock(side_effect=asyncio.CancelledError()))
     with pytest.raises(asyncio.CancelledError):

@@ -270,7 +270,12 @@
       "body": "Necesitamos tiempos para cortar con precisión. Sube el archivo en su lugar.",
       "cta": "Volver al inicio"
     },
-    "highlightsInstead": "Crear momentos destacados"
+    "highlightsInstead": "Crear momentos destacados",
+    "no_funny_moments": {
+      "title": "No se encontraron momentos divertidos completos",
+      "body": "Prueba otro fragmento o genera clips destacados normales.",
+      "cta": "Crear momentos destacados"
+    }
   },
   "clipLoadFailed": "No se pudo cargar este clip.",
   "retryPlayback": "Reintentar reproducción",
@@ -283,5 +288,7 @@
       "bumps": "Hay algunos baches en el camino. Los estamos superando—solo necesitamos un poco más de tiempo.",
       "slower": "Las cosas van un poco más despacio de lo habitual. Seguimos en ello."
     }
-  }
+  },
+  "failedBodyEmpty": "El procesamiento ha fallado. Reintenta la generación.",
+  "failedBodyOverloaded": "Claude está temporalmente sobrecargado (HTTP 529). Reintenta esta generación más tarde; tu archivo y los clips terminados se conservan."
 }

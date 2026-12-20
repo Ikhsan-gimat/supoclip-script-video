@@ -47,6 +47,11 @@ async def reference_index(db, storage):
         "SELECT source_file_path FROM social_posts WHERE status = 'publishing' AND source_file_path IS NOT NULL"
     ))
     clips |= {row.source_file_path for row in rows}
+    rows = await db.execute(text("""
+        SELECT workflow_options->'script_to_video'->>'voice' AS reference FROM tasks
+        UNION SELECT workflow_options->'script_to_video'->>'music' FROM tasks
+    """))
+    clips |= {row.reference for row in rows if row.reference}
     rows = await db.execute(text("SELECT DISTINCT s.url, s.type FROM sources s JOIN tasks t ON t.source_id = s.id"))
     rows = list(rows)
     sources = {row.url for row in rows}
@@ -97,7 +102,9 @@ async def referenced(db, reference: str, storage: MediaStorage, *, prefix=False,
             key = storage.parse(reference)
             if key.startswith(storage.key("clips") + "/"):
                 return bool((await db.execute(text(
-                    "SELECT EXISTS(SELECT 1 FROM generated_clips WHERE starts_with(file_path, :prefix))"
+                    "SELECT EXISTS(SELECT 1 FROM generated_clips WHERE starts_with(file_path, :prefix)) "
+                    "OR EXISTS(SELECT 1 FROM tasks WHERE starts_with(workflow_options->'script_to_video'->>'voice', :prefix) "
+                    "OR starts_with(workflow_options->'script_to_video'->>'music', :prefix))"
                 ), {"prefix": reference.rstrip("/") + "/"})).scalar())
             if key.startswith(storage.key("sources") + "/"):
                 url_prefix = "upload://s3/" + key.removeprefix(storage.key("sources") + "/").rstrip("/") + "/"
@@ -130,6 +137,8 @@ async def referenced(db, reference: str, storage: MediaStorage, *, prefix=False,
             OR EXISTS(
                 SELECT 1 FROM tasks
                 WHERE source_metadata->>'storage_reference' = ANY(CAST(:candidates AS text[]))
+                   OR workflow_options->'script_to_video'->>'voice' = :path
+                   OR workflow_options->'script_to_video'->>'music' = :path
             )
     """), {"path": reference, "url": url, "candidates": candidates})
     return bool(result.scalar())

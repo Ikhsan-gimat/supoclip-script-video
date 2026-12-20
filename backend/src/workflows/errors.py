@@ -47,6 +47,7 @@ class WorkflowError(ValueError):
         {
             "source_too_short",
             "no_story",
+            "no_funny_moments",
             "topic_not_found",
             "recap_unsupported",
             "trailer_unbuildable",

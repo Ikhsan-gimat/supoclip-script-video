@@ -44,12 +44,16 @@ export interface CaptionLook {
   backgroundColor: string | null;
 }
 export interface Framing {
+  panels?: "off" | "top" | "half" | "bottom" | "game" | "camera";
+  cameraBox?: PanelBox | null;
+  gameBox?: PanelBox | null;
   aspect: "vertical" | "square" | "original";
   fit: "contain" | "cover" | "auto";
   zoom: number;
   x: number;
   y: number;
 }
+export interface PanelBox { x: number; y: number; w: number; h: number }
 export interface Effects {
   brightness: number;
   contrast: number;
@@ -341,6 +345,16 @@ export function splitSegment(
     { id: uid(), start: at, end: segment.end },
   );
   return { ...doc, segments };
+}
+
+/** Keep sub-frame edits saveable, including a final sliver at the source edge. */
+export function repairShortSegments(doc: EditDocument, duration: number): EditDocument {
+  if (!(duration >= .04) || !doc.segments.some(s => s.end - s.start < .04 - 1e-9)) return doc;
+  return { ...doc, segments: doc.segments.map(s => {
+    if (s.end - s.start >= .04 - 1e-9) return s;
+    const start = clamp(s.start, 0, duration - .04);
+    return { ...s, start, end: start + .04 };
+  }) };
 }
 /** Correcting a phrase retains existing time anchors; inserted words share only the replaced span. */
 export function replaceWords(

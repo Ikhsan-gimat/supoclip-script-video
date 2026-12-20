@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError, parseApiError } from "@/lib/api-error";
-import { remapCaptionTransforms, type EditDocument, type EditorState } from "@/lib/editor/document";
+import { remapCaptionTransforms, repairShortSegments, type EditDocument, type EditorState } from "@/lib/editor/document";
 import { draftCacheKey, readDraft, removeDraft, writeDraft } from "@/lib/editor/draft-cache";
 
 export async function editorRequest<T>(
@@ -31,8 +31,8 @@ interface History {
   future: EditDocument[];
 }
 
-function upgradeCachedHistory(history: History, server: EditDocument): History {
-  const upgrade = (document: EditDocument): EditDocument => ({
+function upgradeCachedHistory(history: History, server: EditDocument, duration: number): History {
+  const upgrade = (document: EditDocument): EditDocument => repairShortSegments({
     ...server,
     ...document,
     // Missing means this cache predates editable B-roll; [] is an intentional removal.
@@ -45,7 +45,7 @@ function upgradeCachedHistory(history: History, server: EditDocument): History {
       ? { textTransforms: structuredClone(document.textTransforms ?? {}) } : {}),
     ...(document.captionTransforms !== undefined || server.captionTransforms !== undefined
       ? { captionTransforms: Object.fromEntries(Object.entries(document.captionTransforms ?? {}).map(([key, value]) => [key, { ...value, size: value.size ?? null }])) } : {}),
-  });
+  }, duration);
   return {
     past: history.past.map(upgrade),
     present: upgrade(history.present),
@@ -93,7 +93,7 @@ export function useEditor(endpoint: string) {
     (change: (doc: EditDocument) => EditDocument, group = "") => {
       const current = historyRef.current;
       if (!current) return;
-      const changed = change(current.present);
+      const changed = repairShortSegments(change(current.present), assetRef.current?.duration ?? 0);
       const next = changed.words !== current.present.words || changed.captions.wordsPerLine !== current.present.captions.wordsPerLine
         ? remapCaptionTransforms(current.present, changed) : changed;
       if (JSON.stringify(next) === JSON.stringify(current.present)) return;
@@ -212,7 +212,7 @@ export function useEditor(endpoint: string) {
             local?.basis === state.basis &&
             local.history.present?.version === 1
           ) {
-            const restored = upgradeCachedHistory(local.history, state.draft.document);
+            const restored = upgradeCachedHistory(local.history, state.draft.document, state.duration);
             if (
               local.revision === state.draft.revision ||
               JSON.stringify(restored.present) === saved.current

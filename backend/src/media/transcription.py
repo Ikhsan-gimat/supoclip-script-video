@@ -5,6 +5,7 @@ from typing import Dict
 from typing import List
 from typing import Optional
 from pathlib import Path
+import os
 import assemblyai as aai
 from ..config import get_config
 import httpx
@@ -174,6 +175,36 @@ def _assemblyai_speech_models_value(speech_model: str) -> List[str]:
     return ["universal-3-5-pro", "universal-2"]
 
 
+def _discard_corrupt_whisper_download(model_name: str, error: RuntimeError) -> bool:
+    """Remove one failed official-model download so Whisper can fetch it again.
+
+    ``openai-whisper`` verifies the checkpoint checksum after downloading.  A
+    dropped connection leaves a partial ``.pt`` file in its cache and used to
+    fail the whole video generation.  Only delete a file for a named official
+    Whisper model, never a caller-supplied local model path.
+    """
+    if "sha256 checksum" not in str(error).lower():
+        return False
+    official_models = getattr(_whisper, "_MODELS", {})
+    if model_name not in official_models:
+        return False
+
+    cache_home = Path(os.getenv("XDG_CACHE_HOME", str(Path.home() / ".cache")))
+    checkpoint = cache_home / "whisper" / f"{model_name}.pt"
+    try:
+        checkpoint.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Could not remove corrupt Whisper checkpoint: %s", checkpoint)
+        return False
+
+    _WHISPER_MODEL_CACHE.pop(model_name, None)
+    logger.warning(
+        "Whisper checkpoint checksum failed; removed %s and retrying download once",
+        checkpoint,
+    )
+    return True
+
+
 def _get_whisper_model(model_name: str = "base"):
     """Load and cache a Whisper model by name."""
     if not _WHISPER_AVAILABLE:
@@ -182,7 +213,12 @@ def _get_whisper_model(model_name: str = "base"):
         )
     if model_name not in _WHISPER_MODEL_CACHE:
         logger.info("Loading Whisper model: %s", model_name)
-        _WHISPER_MODEL_CACHE[model_name] = _whisper.load_model(model_name)
+        try:
+            _WHISPER_MODEL_CACHE[model_name] = _whisper.load_model(model_name)
+        except RuntimeError as error:
+            if not _discard_corrupt_whisper_download(model_name, error):
+                raise
+            _WHISPER_MODEL_CACHE[model_name] = _whisper.load_model(model_name)
     return _WHISPER_MODEL_CACHE[model_name]
 
 
